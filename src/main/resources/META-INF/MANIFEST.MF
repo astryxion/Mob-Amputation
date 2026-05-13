@@ -1,9 +1,0 @@
-Manifest-Version: 1.0
-Specification-Title: mobamputation
-Specification-Vendor: Astryxion
-Specification-Version: 1
-Implementation-Title: Mob-Amputation
-Implementation-Version: 1.20.1-1.0.0
-Implementation-Vendor: Astryxion
-Implementation-Timestamp: 2026-04-29T01:37:41-0500
-
