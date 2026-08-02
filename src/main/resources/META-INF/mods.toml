@@ -1,25 +1,25 @@
 modLoader="javafml"
-loaderVersion="[47,)"
-license="LGPL-3.0-or-later"
+loaderVersion="${loader_version_range}"
+license="${mod_license}"
 
 [[mods]]
-modId="mobamputation"
-version="1.20.1-1.0.0"
-displayName="Mob Amputation (Reborn)"
-authors="Astryxion"
-credits="Astryxion, iChun"
-description='''Amputate mobs!'''
+modId="${mod_id}"
+version="${mod_version}"
+displayName="${mod_name}"
+authors="${mod_authors}"
+credits="${mod_credits}"
+description='''${mod_description}'''
 
-[[dependencies.mobamputation]]
+[[dependencies.${mod_id}]]
 modId="forge"
 mandatory=true
-versionRange="[47,)"
+versionRange="${forge_version_range}"
 ordering="NONE"
 side="BOTH"
 
-[[dependencies.mobamputation]]
+[[dependencies.${mod_id}]]
 modId="minecraft"
 mandatory=true
-versionRange="[1.20.1,1.21)"
+versionRange="${minecraft_version_range}"
 ordering="NONE"
 side="BOTH"

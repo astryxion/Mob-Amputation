@@ -1,16 +1,20 @@
 package com.astryxion.mobamputation.client.core;
 
 import com.astryxion.mobamputation.client.particle.BloodParticle;
+import com.astryxion.mobamputation.client.render.MobAmputationHumanoidArmorLayer;
 import com.astryxion.mobamputation.client.render.MobAmputationZombieVillagerProfessionLayer;
 import com.astryxion.mobamputation.client.render.RenderGib;
 import com.astryxion.mobamputation.common.init.ModEntities;
 import com.astryxion.mobamputation.common.init.ModParticles;
 import java.lang.reflect.Field;
 import java.util.List;
+import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.ZombieVillagerModel;
 import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
+import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.entity.layers.VillagerProfessionLayer;
 import net.minecraft.core.particles.ParticleType;
@@ -23,6 +27,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
 import net.minecraftforge.fml.common.Mod.EventBusSubscriber.Bus;
 import net.minecraftforge.fml.util.ObfuscationReflectionHelper;
+import net.minecraftforge.registries.ForgeRegistries;
 
 @EventBusSubscriber(
    modid = "mobamputation",
@@ -30,6 +35,9 @@ import net.minecraftforge.fml.util.ObfuscationReflectionHelper;
    bus = Bus.MOD
 )
 public final class ClientModEvents {
+   private static final Field INNER_ARMOR_MODEL_FIELD = resolveArmorModelField("innerModel");
+   private static final Field OUTER_ARMOR_MODEL_FIELD = resolveArmorModelField("outerModel");
+
    private ClientModEvents() {
    }
 
@@ -46,7 +54,26 @@ public final class ClientModEvents {
 
    @SubscribeEvent
    public static void onAddLayers(EntityRenderersEvent.AddLayers event) {
+      EntityRendererProvider.Context context = event.getContext();
+
+      for(EntityType<?> entityType : ForgeRegistries.ENTITY_TYPES.getValues()) {
+         replaceHumanoidArmorLayer(livingRenderer(event, entityType), context);
+      }
+
+      for(String skin : event.getSkins()) {
+         replaceHumanoidArmorLayer(event.getSkin(skin), context);
+      }
+
       replaceZombieVillagerProfessionLayer(event, EntityType.ZOMBIE_VILLAGER);
+   }
+
+   @SuppressWarnings({"rawtypes", "unchecked"})
+   private static LivingEntityRenderer<?, ?> livingRenderer(EntityRenderersEvent.AddLayers event, EntityType<?> entityType) {
+      try {
+         return event.getRenderer((EntityType)entityType);
+      } catch (ClassCastException var3) {
+         return null;
+      }
    }
 
    private static void replaceZombieVillagerProfessionLayer(EntityRenderersEvent.AddLayers event, EntityType<? extends ZombieVillager> entityType) {
@@ -65,6 +92,68 @@ public final class ClientModEvents {
             layers.set(i, new MobAmputationZombieVillagerProfessionLayer((RenderLayerParent<ZombieVillager, ZombieVillagerModel<ZombieVillager>>)renderer, event.getContext().getResourceManager()));
             return;
          }
+      }
+   }
+
+   @SuppressWarnings({"rawtypes", "unchecked"})
+   private static void replaceHumanoidArmorLayer(LivingEntityRenderer<?, ?> renderer, EntityRendererProvider.Context context) {
+      if (renderer == null) {
+         return;
+      }
+
+      List<RenderLayer<?, ?>> layers = rendererLayers(renderer);
+      if (layers == null || INNER_ARMOR_MODEL_FIELD == null || OUTER_ARMOR_MODEL_FIELD == null) {
+         return;
+      }
+
+      for(int i = 0; i < layers.size(); ++i) {
+         RenderLayer<?, ?> layer = layers.get(i);
+         if (layer.getClass() == HumanoidArmorLayer.class) {
+            HumanoidModel<?> innerModel = armorModel((HumanoidArmorLayer<?, ?, ?>)layer, INNER_ARMOR_MODEL_FIELD);
+            HumanoidModel<?> outerModel = armorModel((HumanoidArmorLayer<?, ?, ?>)layer, OUTER_ARMOR_MODEL_FIELD);
+            if (innerModel != null && outerModel != null) {
+               layers.set(i, new MobAmputationHumanoidArmorLayer((RenderLayerParent)renderer, innerModel, outerModel, context.getModelManager()));
+            }
+         }
+      }
+   }
+
+   private static HumanoidModel<?> armorModel(HumanoidArmorLayer<?, ?, ?> layer, Field field) {
+      try {
+         Object value = field.get(layer);
+         return value instanceof HumanoidModel<?> model ? model : null;
+      } catch (IllegalAccessException var3) {
+         return null;
+      }
+   }
+
+   private static Field resolveArmorModelField(String name) {
+      try {
+         return ObfuscationReflectionHelper.findField(HumanoidArmorLayer.class, name);
+      } catch (ObfuscationReflectionHelper.UnableToFindFieldException var5) {
+         for(Field field : HumanoidArmorLayer.class.getDeclaredFields()) {
+            if (HumanoidModel.class.isAssignableFrom(field.getType()) && field.getName().toLowerCase().contains(name.toLowerCase().replace("Model", ""))) {
+               field.setAccessible(true);
+               return field;
+            }
+         }
+
+         Field[] fields = HumanoidArmorLayer.class.getDeclaredFields();
+         int modelIndex = "innerModel".equals(name) ? 0 : 1;
+         int found = 0;
+
+         for(Field field : fields) {
+            if (HumanoidModel.class.isAssignableFrom(field.getType())) {
+               if (found == modelIndex) {
+                  field.setAccessible(true);
+                  return field;
+               }
+
+               ++found;
+            }
+         }
+
+         return null;
       }
    }
 

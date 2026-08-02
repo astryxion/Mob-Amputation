@@ -158,6 +158,10 @@ public final class EventHandlerServer {
    }
 
    private static boolean isSupported(LivingEntity living) {
+      if (Config.isMobBlacklisted(living)) {
+         return false;
+      }
+
       return living instanceof Zombie || living instanceof AbstractSkeleton || (Boolean)Config.COMMON.playerGibs.get() && living instanceof Player || (Boolean)Config.COMMON.enableAnimalDecapitation.get() && isSupportedAnimal(living);
    }
 

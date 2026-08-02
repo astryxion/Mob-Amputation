@@ -30,15 +30,19 @@ public final class AmputationRuleConfig {
    private static final Path CONFIG_PATH;
    private static volatile RulesFile rules;
    private static volatile boolean loaded;
+   private static volatile long lastModifiedMillis = Long.MIN_VALUE;
 
    private AmputationRuleConfig() {
    }
 
    public static void ensureLoaded() {
-      if (!loaded) {
-         load();
-      }
+      reloadIfChanged();
+   }
 
+   public static synchronized void reload() {
+      loaded = false;
+      lastModifiedMillis = Long.MIN_VALUE;
+      load();
    }
 
    public static OptionalInt resolveChance(ItemStack stack) {
@@ -77,6 +81,29 @@ public final class AmputationRuleConfig {
       return false;
    }
 
+   private static synchronized void reloadIfChanged() {
+      try {
+         if (Files.notExists(CONFIG_PATH, new LinkOption[0])) {
+            if (!loaded) {
+               load();
+            }
+
+            return;
+         }
+
+         long modified = Files.getLastModifiedTime(CONFIG_PATH).toMillis();
+         if (!loaded || modified != lastModifiedMillis) {
+            loaded = false;
+            load();
+         }
+      } catch (IOException exception) {
+         if (!loaded) {
+            LOGGER.warn("Failed to check amputation rules timestamp at {}. Falling back to load.", CONFIG_PATH, exception);
+            load();
+         }
+      }
+   }
+
    private static synchronized void load() {
       if (!loaded) {
          try {
@@ -84,6 +111,7 @@ public final class AmputationRuleConfig {
             if (Files.notExists(CONFIG_PATH, new LinkOption[0])) {
                writeDefaults();
                rules = AmputationRuleConfig.RulesFile.defaults();
+               lastModifiedMillis = Files.getLastModifiedTime(CONFIG_PATH).toMillis();
                loaded = true;
                return;
             }
@@ -108,9 +136,12 @@ public final class AmputationRuleConfig {
             if (reader != null) {
                reader.close();
             }
+
+            lastModifiedMillis = Files.getLastModifiedTime(CONFIG_PATH).toMillis();
          } catch (JsonParseException | IOException exception) {
             LOGGER.warn("Failed to load amputation rules from {}. Falling back to defaults.", CONFIG_PATH, exception);
             rules = AmputationRuleConfig.RulesFile.defaults();
+            lastModifiedMillis = Long.MIN_VALUE;
          }
 
          loaded = true;

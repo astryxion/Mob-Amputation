@@ -127,7 +127,7 @@ public class GibEntity extends Entity {
       this.setDeltaMovement(updatedMotion);
       if (!this.level().isClientSide()) {
          this.pushNearbyEntities();
-         if (this.tickCount > (Integer)Config.CLIENT.gibTime.get() || this.groundTime > (Integer)Config.CLIENT.gibGroundTime.get() + 20) {
+         if (this.tickCount > (Integer)Config.COMMON.gibTime.get() || this.groundTime > (Integer)Config.COMMON.gibGroundTime.get() + 20) {
             this.discard();
          }
       }
@@ -253,7 +253,7 @@ public class GibEntity extends Entity {
    }
 
    public float alpha(float partialTick) {
-      int groundFadeStart = (Integer)Config.CLIENT.gibGroundTime.get();
+      int groundFadeStart = (Integer)Config.COMMON.gibGroundTime.get();
       return this.groundTime <= groundFadeStart ? 1.0F : Mth.clamp(1.0F - ((float)(this.groundTime - groundFadeStart) + partialTick) / 20.0F, 0.0F, 1.0F);
    }
 
