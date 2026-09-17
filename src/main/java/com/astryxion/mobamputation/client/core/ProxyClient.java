@@ -9,6 +9,6 @@ public final class ProxyClient {
    }
 
    public static void init(ModContainer modContainer) {
-      modContainer.registerExtensionPoint(IConfigScreenFactory.class, (minecraft, parent) -> new MobAmputationConfigScreen(parent));
+      modContainer.registerExtensionPoint(IConfigScreenFactory.class, (container, parent) -> new MobAmputationConfigScreen(parent));
    }
 }

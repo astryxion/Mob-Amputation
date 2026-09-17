@@ -1,6 +1,7 @@
 package com.astryxion.mobamputation.client.gui;
 
 import java.util.function.Consumer;
+import com.astryxion.mobamputation.common.core.AmputationRuleConfig;
 import com.astryxion.mobamputation.common.core.Config;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
@@ -124,6 +125,8 @@ public class MobAmputationConfigScreen extends Screen {
       Config.setHeadlessDeathDelaySeconds(this.delayedDeathAfterDecapitationSeconds);
       Config.CLIENT_SPEC.save();
       Config.COMMON_SPEC.save();
+      Config.onCommonConfigReload();
+      AmputationRuleConfig.reload();
       this.onClose();
    }
 

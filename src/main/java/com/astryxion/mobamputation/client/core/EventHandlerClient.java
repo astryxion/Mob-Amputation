@@ -86,6 +86,32 @@ public final class EventHandlerClient {
       return state != null && (state.mask & Limb.HEAD.bit()) != 0;
    }
 
+   public static void applyDetachedArmorVisibility(HumanoidModel<?> model, int entityId) {
+      DetachedState state = (DetachedState)DETACHED_STATES.get(entityId);
+      if (state != null && state.mask != 0) {
+         if ((state.mask & Limb.HEAD.bit()) != 0) {
+            model.head.visible = false;
+            model.hat.visible = false;
+         }
+
+         if ((state.mask & Limb.LEFT_ARM.bit()) != 0) {
+            model.leftArm.visible = false;
+         }
+
+         if ((state.mask & Limb.RIGHT_ARM.bit()) != 0) {
+            model.rightArm.visible = false;
+         }
+
+         if ((state.mask & Limb.LEFT_LEG.bit()) != 0) {
+            model.leftLeg.visible = false;
+         }
+
+         if ((state.mask & Limb.RIGHT_LEG.bit()) != 0) {
+            model.rightLeg.visible = false;
+         }
+      }
+   }
+
    private static boolean isEntityDetached(int entityId) {
       DetachedState state = (DetachedState)DETACHED_STATES.get(entityId);
       return state != null && state.mask != 0;
@@ -279,7 +305,7 @@ public final class EventHandlerClient {
 
    @SubscribeEvent
    public static void onClientTick(ClientTickEvent.Post event) {
-      Minecraft minecraft = Minecraft.getInstance();
+         Minecraft minecraft = Minecraft.getInstance();
          if (minecraft.level == null) {
             DETACHED_STATES.clear();
             VISIBILITY_SNAPSHOTS.clear();
@@ -315,7 +341,6 @@ public final class EventHandlerClient {
             }
 
          }
-
    }
 
    @SubscribeEvent

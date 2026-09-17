@@ -24,6 +24,7 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.FastColor;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -31,15 +32,14 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.ZombieVillager;
 import net.minecraft.world.entity.npc.VillagerProfession;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ArmorItem.Type;
-import net.minecraft.world.item.ArmorMaterial;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.component.DyedItemColor;
-import net.neoforged.neoforge.client.ClientHooks;
+
 
 public class RenderGib extends EntityRenderer<GibEntity> {
    private static final float HEAD_HELMET_Y_OFFSET = 0.75F;
@@ -161,7 +161,7 @@ public class RenderGib extends EntityRenderer<GibEntity> {
 
    private void renderVillagerOverlay(PoseStack poseStack, MultiBufferSource buffer, int packedLight, float alpha, ResourceLocation texture) {
       VertexConsumer overlayConsumer = buffer.getBuffer(alpha >= 1.0F ? RenderType.entityCutoutNoCull(texture) : RenderType.entityTranslucent(texture));
-      this.zombieVillagerOverlayModel.renderToBuffer(poseStack, overlayConsumer, packedLight, OverlayTexture.NO_OVERLAY, colorWithAlpha(1.0F, 1.0F, 1.0F, alpha));
+      this.zombieVillagerOverlayModel.renderToBuffer(poseStack, overlayConsumer, packedLight, OverlayTexture.NO_OVERLAY, FastColor.ARGB32.color((int)(alpha * 255.0F), 255, 255, 255));
    }
 
    private ResourceLocation villagerLevelTexture(int level) {
@@ -184,7 +184,8 @@ public class RenderGib extends EntityRenderer<GibEntity> {
                poseStack.pushPose();
                this.model.translateToHead(gib, poseStack);
                Item var9 = headItem.getItem();
-               if (var9 instanceof ArmorItem armorItem) {
+               if (var9 instanceof ArmorItem) {
+                  ArmorItem armorItem = (ArmorItem)var9;
                   if (armorItem.getType() == Type.HELMET && this.renderArmorHelmet(renderEntity, headItem, armorItem, poseStack, buffer, packedLight, alpha)) {
                      poseStack.popPose();
                      return;
@@ -219,12 +220,13 @@ public class RenderGib extends EntityRenderer<GibEntity> {
    }
 
    private boolean renderArmorHelmet(LivingEntity renderEntity, ItemStack headItem, ArmorItem armorItem, PoseStack poseStack, MultiBufferSource buffer, int packedLight, float alpha) {
-      Model armorModel = ClientHooks.getArmorModel(renderEntity, headItem, EquipmentSlot.HEAD, this.armorModel);
+      Model armorModel = this.armorModel;
       if (armorModel instanceof HumanoidModel<?> humanoidModel) {
          setHeadOnlyVisible(humanoidModel);
          poseStack.translate(0.0F, 0.75F, 0.0F);
-         if (headItem.get(DataComponents.DYED_COLOR) != null) {
-            int color = DyedItemColor.getOrDefault(headItem, 0);
+         Item var12 = headItem.getItem();
+         if (headItem.is(ItemTags.DYEABLE)) {
+            int color = DyedItemColor.getOrDefault(headItem, -6265536);
             float red = (float)(color >> 16 & 255) / 255.0F;
             float green = (float)(color >> 8 & 255) / 255.0F;
             float blue = (float)(color & 255) / 255.0F;
@@ -241,11 +243,12 @@ public class RenderGib extends EntityRenderer<GibEntity> {
    }
 
    private void renderArmorModel(LivingEntity renderEntity, ItemStack headItem, ArmorItem armorItem, HumanoidModel<?> armorModel, PoseStack poseStack, MultiBufferSource buffer, int packedLight, float red, float green, float blue, float alpha, String type) {
-      ArmorMaterial.Layer layer = armorItem.getMaterial().value().layers().get(type == null ? 0 : Math.min(1, armorItem.getMaterial().value().layers().size() - 1));
-      ResourceLocation texture = ClientHooks.getArmorTexture(renderEntity, headItem, layer, false, EquipmentSlot.HEAD);
+      String var10000 = armorItem.getMaterial().unwrapKey().map((key) -> key.location().getPath()).orElse("iron");
+      String texturePath = "textures/models/armor/" + var10000 + "_layer_1" + (type == null ? "" : "_" + type) + ".png";
+      ResourceLocation texture = ResourceLocation.tryParse(texturePath);
       if (texture != null) {
          VertexConsumer consumer = ItemRenderer.getArmorFoilBuffer(buffer, RenderType.entityTranslucent(texture), headItem.hasFoil());
-         armorModel.renderToBuffer(poseStack, consumer, packedLight, OverlayTexture.NO_OVERLAY, colorWithAlpha(red, green, blue, alpha));
+         armorModel.renderToBuffer(poseStack, consumer, packedLight, OverlayTexture.NO_OVERLAY, FastColor.ARGB32.color((int)(alpha * 255.0F), (int)(red * 255.0F), (int)(green * 255.0F), (int)(blue * 255.0F)));
       }
    }
 
@@ -253,14 +256,6 @@ public class RenderGib extends EntityRenderer<GibEntity> {
       armorModel.setAllVisible(false);
       armorModel.head.visible = true;
       armorModel.hat.visible = true;
-   }
-
-   private static int colorWithAlpha(float red, float green, float blue, float alpha) {
-      int alphaChannel = Mth.floor(alpha * 255.0F);
-      int redChannel = Mth.floor(red * 255.0F);
-      int greenChannel = Mth.floor(green * 255.0F);
-      int blueChannel = Mth.floor(blue * 255.0F);
-      return alphaChannel << 24 | redChannel << 16 | greenChannel << 8 | blueChannel;
    }
 
    private static LivingEntity resolveRenderEntity(GibEntity gib) {

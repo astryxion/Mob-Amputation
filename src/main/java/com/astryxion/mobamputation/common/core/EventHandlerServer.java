@@ -5,11 +5,12 @@ import java.util.Iterator;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
-import net.minecraft.resources.ResourceLocation;
 import com.astryxion.mobamputation.common.Limb;
 import com.astryxion.mobamputation.common.entity.GibEntity;
+import com.astryxion.mobamputation.common.network.MobAmputationNetwork;
 import com.astryxion.mobamputation.common.packet.PacketDetachLimb;
 import com.astryxion.mobamputation.common.util.GibHelper;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.damagesource.DamageSource;
@@ -37,13 +38,12 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
-import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.common.EventBusSubscriber.Bus;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 @EventBusSubscriber(
    modid = "mobamputation",
@@ -58,9 +58,9 @@ public final class EventHandlerServer {
    }
 
    @SubscribeEvent
-   public static void onLivingHurt(LivingDamageEvent.Pre event) {
+   public static void onLivingHurt(LivingIncomingDamageEvent event) {
       LivingEntity target = event.getEntity();
-      if (!target.level().isClientSide() && target.isAlive() && !target.isBaby() && isSupported(target) && !(event.getNewDamage() <= 0.0F)) {
+      if (!target.level().isClientSide() && target.isAlive() && !target.isBaby() && isSupported(target) && !(event.getAmount() <= 0.0F)) {
          DamageSource source = event.getSource();
          Entity directEntity = source.getDirectEntity();
          Entity attacker = source.getEntity();
@@ -87,7 +87,7 @@ public final class EventHandlerServer {
 
             for(Limb limb : Limb.values()) {
                if ((mask & limb.bit()) != 0) {
-                  PacketDistributor.sendToPlayer(player, new PacketDetachLimb(living.getId(), limb.ordinal()));
+                  MobAmputationNetwork.sendToPlayer(player, new PacketDetachLimb(living.getId(), limb.ordinal()));
                }
             }
 
@@ -154,6 +154,10 @@ public final class EventHandlerServer {
    }
 
    private static boolean isSupported(LivingEntity living) {
+      if (Config.isMobBlacklisted(living)) {
+         return false;
+      }
+
       return living instanceof Zombie || living instanceof AbstractSkeleton || (Boolean)Config.COMMON.playerGibs.get() && living instanceof Player || (Boolean)Config.COMMON.enableAnimalDecapitation.get() && isSupportedAnimal(living);
    }
 
@@ -366,7 +370,7 @@ public final class EventHandlerServer {
 
          updateLegPenalty(living, currentMask | limb.bit());
          living.level().addFreshEntity(new GibEntity(living.level(), living, limb));
-         PacketDistributor.sendToPlayersTrackingEntityAndSelf(living, new PacketDetachLimb(living.getId(), limb.ordinal()));
+         MobAmputationNetwork.sendToTrackingAndSelf(living, new PacketDetachLimb(living.getId(), limb.ordinal()));
       }
    }
 

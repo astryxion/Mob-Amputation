@@ -11,6 +11,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
+import net.minecraft.server.level.ServerEntity;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -27,8 +29,6 @@ import net.minecraft.world.entity.npc.VillagerDataHolder;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
-import net.minecraft.server.level.ServerEntity;
 
 public class GibEntity extends Entity {
    private static final EntityDataAccessor<Integer> DATA_LIMB;
@@ -53,7 +53,7 @@ public class GibEntity extends Entity {
    }
 
    public GibEntity(Level level, LivingEntity owner, Limb limb) {
-      this((EntityType)ModEntities.GIB.get(), level);
+      this(ModEntities.GIB.get(), level);
       this.entityData.set(DATA_LIMB, limb.ordinal());
       this.entityData.set(DATA_APPEARANCE, GibHelper.appearanceFor(owner).ordinal());
       this.entityData.set(DATA_OWNER, Optional.of(owner.getUUID()));
@@ -128,7 +128,7 @@ public class GibEntity extends Entity {
       this.setDeltaMovement(updatedMotion);
       if (!this.level().isClientSide()) {
          this.pushNearbyEntities();
-         if (this.tickCount > (Integer)Config.CLIENT.gibTime.get() || this.groundTime > (Integer)Config.CLIENT.gibGroundTime.get() + 20) {
+         if (this.tickCount > (Integer)Config.COMMON.gibTime.get() || this.groundTime > (Integer)Config.COMMON.gibGroundTime.get() + 20) {
             this.discard();
          }
       }
@@ -204,11 +204,11 @@ public class GibEntity extends Entity {
       tag.putInt("Appearance", (Integer)this.entityData.get(DATA_APPEARANCE));
       tag.putBoolean("Bleeds", (Boolean)this.entityData.get(DATA_BLEEDS));
       if (!this.headItem().isEmpty()) {
-         tag.put("HeadItem", this.headItem().save(this.registryAccess()));
+         tag.put("HeadItem", this.headItem().save(this.registryAccess(), new CompoundTag()));
       }
 
       if (!this.armItem().isEmpty()) {
-         tag.put("ArmItem", this.armItem().save(this.registryAccess()));
+         tag.put("ArmItem", this.armItem().save(this.registryAccess(), new CompoundTag()));
       }
 
       tag.putString("SourceNameKey", this.sourceNameKey());
@@ -224,8 +224,8 @@ public class GibEntity extends Entity {
       tag.putInt("GroundTime", this.groundTime);
    }
 
-   public Packet<ClientGamePacketListener> getAddEntityPacket(ServerEntity entity) {
-      return new ClientboundAddEntityPacket(this, entity);
+   public Packet<ClientGamePacketListener> getAddEntityPacket(ServerEntity serverEntity) {
+      return new ClientboundAddEntityPacket(this, serverEntity);
    }
 
    public Limb limb() {
@@ -254,7 +254,7 @@ public class GibEntity extends Entity {
    }
 
    public float alpha(float partialTick) {
-      int groundFadeStart = (Integer)Config.CLIENT.gibGroundTime.get();
+      int groundFadeStart = (Integer)Config.COMMON.gibGroundTime.get();
       return this.groundTime <= groundFadeStart ? 1.0F : Mth.clamp(1.0F - ((float)(this.groundTime - groundFadeStart) + partialTick) / 20.0F, 0.0F, 1.0F);
    }
 
