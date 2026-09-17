@@ -23,6 +23,7 @@ import net.minecraft.client.renderer.entity.state.ZombieVillagerRenderState;
 import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -75,7 +76,7 @@ public final class ClientModEvents {
          replaceHumanoidArmorLayer(livingRenderer(event.getPlayerRenderer(skin)), context);
       }
 
-      EntityRenderer<?, ?> zombieVillagerRenderer = event.getRenderer(EntityType.ZOMBIE_VILLAGER);
+      EntityRenderer<?, ?> zombieVillagerRenderer = event.getRenderer(EntityTypes.ZOMBIE_VILLAGER);
       if (zombieVillagerRenderer != null) {
          replaceZombieVillagerProfessionLayer(zombieVillagerRenderer, context);
       }
