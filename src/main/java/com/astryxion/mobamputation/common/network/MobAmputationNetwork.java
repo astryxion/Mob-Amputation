@@ -4,13 +4,13 @@ import com.astryxion.mobamputation.common.packet.PacketDetachLimb;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 
 public final class MobAmputationNetwork {
    private static final String PROTOCOL_VERSION = "1";
-   public static final ResourceLocation CHANNEL = PacketDetachLimb.ID;
+   public static final Identifier CHANNEL = PacketDetachLimb.ID;
 
    private MobAmputationNetwork() {
    }

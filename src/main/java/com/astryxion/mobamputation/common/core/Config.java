@@ -16,7 +16,7 @@ import java.util.OptionalInt;
 import java.util.Set;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -50,7 +50,7 @@ public final class Config {
    public static final Client CLIENT;
    private static Path commonConfigPath;
    private static long commonConfigLastModified = Long.MIN_VALUE;
-   private static Set<ResourceLocation> cachedMobBlacklist = Set.of();
+   private static Set<Identifier> cachedMobBlacklist = Set.of();
    private static int cachedMobBlacklistHash = Integer.MIN_VALUE;
 
    private Config() {
@@ -143,7 +143,7 @@ public final class Config {
          return false;
       }
 
-      ResourceLocation id = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
+      Identifier id = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
       return id != null && getMobBlacklist().contains(id);
    }
 
@@ -152,11 +152,11 @@ public final class Config {
          return false;
       }
 
-      ResourceLocation id = BuiltInRegistries.ENTITY_TYPE.getKey(entityType);
+      Identifier id = BuiltInRegistries.ENTITY_TYPE.getKey(entityType);
       return id != null && getMobBlacklist().contains(id);
    }
 
-   private static Set<ResourceLocation> getMobBlacklist() {
+   private static Set<Identifier> getMobBlacklist() {
       if (!COMMON_SPEC.isLoaded()) {
          return Set.of();
       }
@@ -171,12 +171,12 @@ public final class Config {
       return cachedMobBlacklist;
    }
 
-   private static Set<ResourceLocation> compileMobBlacklist(List<? extends String> entries) {
+   private static Set<Identifier> compileMobBlacklist(List<? extends String> entries) {
       if (entries == null || entries.isEmpty()) {
          return Set.of();
       }
 
-      Set<ResourceLocation> compiled = new HashSet<>();
+      Set<Identifier> compiled = new HashSet<>();
 
       for(Object entry : entries) {
          if (entry == null) {
@@ -189,7 +189,7 @@ public final class Config {
          }
 
          if (!value.isBlank()) {
-            ResourceLocation id = ResourceLocation.tryParse(value);
+            Identifier id = Identifier.tryParse(value);
             if (id != null) {
                compiled.add(id);
             } else {
@@ -312,7 +312,7 @@ public final class Config {
          this.headlessDeathDelaySeconds = builder.comment("Delayed death after decapitation in seconds. Set to 0 to disable. Animals use half this value.").defineInRange("headlessDeathDelaySeconds", (double)5.0F, (double)0.0F, (double)30.0F);
          this.gibTime = builder.comment("Lifetime in ticks for detached gibs. Used by the server to despawn gib entities.").defineInRange("gibTime", 1000, 0, 20000);
          this.gibGroundTime = builder.comment("Time in ticks that a gib can remain on the ground before fading/despawning.").defineInRange("gibGroundTime", 100, 0, 20000);
-         this.mobBlacklist = builder.comment("Entity type IDs that cannot be amputated. MUST be quoted strings. Example: [\"minecraft:zombie\", \"minecraft:skeleton\"]. Edits reload automatically while the game is running.").defineListAllowEmpty(List.of("mobBlacklist"), List::of, (entry) -> entry instanceof String || entry instanceof ResourceLocation);
+         this.mobBlacklist = builder.comment("Entity type IDs that cannot be amputated. MUST be quoted strings. Example: [\"minecraft:zombie\", \"minecraft:skeleton\"]. Edits reload automatically while the game is running.").defineListAllowEmpty(List.of("mobBlacklist"), List::of, (entry) -> entry instanceof String || entry instanceof Identifier);
          this.projectileList = builder.comment("Optional per-projectile chances, for example minecraft:arrow=33 or net.minecraft.world.entity.projectile.ThrownTrident=100.").defineList("projectileList", List.of(), (entry) -> entry instanceof String);
          builder.pop();
       }

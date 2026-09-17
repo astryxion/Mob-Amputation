@@ -4,7 +4,7 @@ import net.fabricmc.fabric.api.particle.v1.FabricParticleTypes;
 import net.minecraft.core.Registry;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 public final class ModParticles {
    public static final SimpleParticleType RED_BLOOD = FabricParticleTypes.simple(false);
@@ -14,7 +14,7 @@ public final class ModParticles {
    }
 
    public static void register() {
-      Registry.register(BuiltInRegistries.PARTICLE_TYPE, ResourceLocation.fromNamespaceAndPath("mobamputation", "red_blood"), RED_BLOOD);
-      Registry.register(BuiltInRegistries.PARTICLE_TYPE, ResourceLocation.fromNamespaceAndPath("mobamputation", "green_blood"), GREEN_BLOOD);
+      Registry.register(BuiltInRegistries.PARTICLE_TYPE, Identifier.fromNamespaceAndPath("mobamputation", "red_blood"), RED_BLOOD);
+      Registry.register(BuiltInRegistries.PARTICLE_TYPE, Identifier.fromNamespaceAndPath("mobamputation", "green_blood"), GREEN_BLOOD);
    }
 }

@@ -1,6 +1,7 @@
 package com.astryxion.mobamputation.mixin;
 
 import com.astryxion.mobamputation.common.core.EventHandlerServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -12,10 +13,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(LivingEntity.class)
 public abstract class LivingEntityMixin {
    @Inject(
-      method = "actuallyHurt",
+      method = "actuallyHurt(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)V",
       at = @At("HEAD")
    )
-   private void mobamputation$onLivingHurt(DamageSource source, float amount, CallbackInfo ci) {
+   private void mobamputation$onLivingHurt(ServerLevel level, DamageSource source, float amount, CallbackInfo ci) {
       EventHandlerServer.onLivingHurt((LivingEntity)(Object)this, source, amount);
    }
 

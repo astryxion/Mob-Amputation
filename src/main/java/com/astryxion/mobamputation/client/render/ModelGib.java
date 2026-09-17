@@ -11,7 +11,7 @@ import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.model.geom.builders.PartDefinition;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.util.FastColor;
+import net.minecraft.util.ARGB;
 
 public final class ModelGib {
    private final ModelPart modernHead;
@@ -83,7 +83,7 @@ public final class ModelGib {
 
    public void renderGib(GibEntity gib, PoseStack poseStack, VertexConsumer consumer, int packedLight, float alpha) {
       ModelPart part = this.selectPart(gib);
-      part.render(poseStack, consumer, packedLight, OverlayTexture.NO_OVERLAY, FastColor.ARGB32.color((int)(alpha * 255.0F), 255, 255, 255));
+      part.render(poseStack, consumer, packedLight, OverlayTexture.NO_OVERLAY, ARGB.color((int)(alpha * 255.0F), 255, 255, 255));
    }
 
    public void translateToHead(GibEntity gib, PoseStack poseStack) {

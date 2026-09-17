@@ -3,14 +3,14 @@ package com.astryxion.mobamputation.client.particle;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleProvider;
-import net.minecraft.client.particle.ParticleRenderType;
 import net.minecraft.client.particle.SpriteSet;
-import net.minecraft.client.particle.TextureSheetParticle;
+import net.minecraft.client.particle.SingleQuadParticle;
 import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraft.util.RandomSource;
 
-public class BloodParticle extends TextureSheetParticle {
-   private BloodParticle(ClientLevel level, double x, double y, double z, double motionX, double motionY, double motionZ, boolean green, SpriteSet sprites) {
-      super(level, x, y, z);
+public class BloodParticle extends SingleQuadParticle {
+   private BloodParticle(ClientLevel level, double x, double y, double z, double motionX, double motionY, double motionZ, boolean green, SpriteSet sprites, RandomSource random) {
+      super(level, x, y, z, sprites.get(random));
       this.gravity = 0.06F;
       this.setColor(1.0F, green ? 1.0F : 0.0F, 0.0F);
       this.scale(1.2F);
@@ -21,7 +21,6 @@ public class BloodParticle extends TextureSheetParticle {
       this.zd *= 0.4 / (double)(this.random.nextFloat() * 0.9F + 0.1F);
       this.xd *= 0.4 / (double)(this.random.nextFloat() * 0.9F + 0.1F);
       this.lifetime = (int)(200.0F + 20.0F / (this.random.nextFloat() * 0.9F + 0.1F));
-      this.pickSprite(sprites);
    }
 
    public void tick() {
@@ -47,8 +46,8 @@ public class BloodParticle extends TextureSheetParticle {
       }
    }
 
-   public ParticleRenderType getRenderType() {
-      return ParticleRenderType.PARTICLE_SHEET_OPAQUE;
+   protected SingleQuadParticle.Layer getLayer() {
+      return SingleQuadParticle.Layer.OPAQUE;
    }
 
    public static class Provider implements ParticleProvider<SimpleParticleType> {
@@ -60,8 +59,8 @@ public class BloodParticle extends TextureSheetParticle {
          this.green = green;
       }
 
-      public Particle createParticle(SimpleParticleType type, ClientLevel level, double x, double y, double z, double motionX, double motionY, double motionZ) {
-         return new BloodParticle(level, x, y, z, motionX, motionY, motionZ, this.green, this.sprites);
+      public Particle createParticle(SimpleParticleType type, ClientLevel level, double x, double y, double z, double motionX, double motionY, double motionZ, RandomSource random) {
+         return new BloodParticle(level, x, y, z, motionX, motionY, motionZ, this.green, this.sprites, random);
       }
    }
 }

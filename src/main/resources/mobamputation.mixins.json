@@ -7,7 +7,10 @@
 		"LivingEntityMixin"
 	],
 	"client": [
-		"LivingEntityRendererMixin"
+		"LivingEntityRendererMixin",
+		"HumanoidModelMixin",
+		"QuadrupedModelMixin",
+		"ChickenModelMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

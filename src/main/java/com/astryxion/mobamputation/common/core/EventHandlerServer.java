@@ -13,7 +13,7 @@ import com.astryxion.mobamputation.common.util.GibHelper;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.EntityTrackingEvents;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.damagesource.DamageSource;
@@ -24,24 +24,21 @@ import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation;
-import net.minecraft.world.entity.animal.Chicken;
-import net.minecraft.world.entity.animal.Cow;
-import net.minecraft.world.entity.animal.Pig;
-import net.minecraft.world.entity.animal.Sheep;
-import net.minecraft.world.entity.monster.AbstractSkeleton;
-import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.entity.animal.chicken.Chicken;
+import net.minecraft.world.entity.animal.cow.Cow;
+import net.minecraft.world.entity.animal.pig.Pig;
+import net.minecraft.world.entity.animal.sheep.Sheep;
+import net.minecraft.world.entity.monster.skeleton.AbstractSkeleton;
+import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
-import net.minecraft.world.item.AxeItem;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.PickaxeItem;
-import net.minecraft.world.item.ShovelItem;
-import net.minecraft.world.item.SwordItem;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 public final class EventHandlerServer {
-   private static final ResourceLocation LEG_SPEED_MODIFIER_ID = ResourceLocation.fromNamespaceAndPath("mobamputation", "37950609-8f5e-4d73-9dca-8ea690aa0ee4");
+   private static final Identifier LEG_SPEED_MODIFIER_ID = Identifier.fromNamespaceAndPath("mobamputation", "37950609-8f5e-4d73-9dca-8ea690aa0ee4");
    private static final Map<LivingEntity, Integer> DETACHED_LIMBS = new IdentityHashMap();
    private static final Map<LivingEntity, Integer> HEADLESS_TIME = new IdentityHashMap();
 
@@ -182,11 +179,11 @@ public final class EventHandlerServer {
    private static int getToolChance(ItemStack stack, int fallbackChance) {
       if (stack.isEmpty()) {
          return 0;
-      } else if (!(stack.getItem() instanceof SwordItem) && !(stack.getItem() instanceof AxeItem)) {
-         if (stack.getItem() instanceof PickaxeItem) {
+      } else if (!stack.is(ItemTags.SWORDS) && !stack.is(ItemTags.AXES)) {
+         if (stack.is(ItemTags.PICKAXES)) {
             return 33;
          } else {
-            return stack.getItem() instanceof ShovelItem ? 25 : fallbackChance;
+            return stack.is(ItemTags.SHOVELS) ? 25 : fallbackChance;
          }
       } else {
          return 50;

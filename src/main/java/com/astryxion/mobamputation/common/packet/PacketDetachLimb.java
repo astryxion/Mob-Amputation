@@ -7,10 +7,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 public class PacketDetachLimb implements CustomPacketPayload {
-   public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("mobamputation", "main");
+   public static final Identifier ID = Identifier.fromNamespaceAndPath("mobamputation", "main");
    public static final CustomPacketPayload.Type<PacketDetachLimb> TYPE = new CustomPacketPayload.Type<>(ID);
    public static final StreamCodec<FriendlyByteBuf, PacketDetachLimb> STREAM_CODEC = StreamCodec.of(PacketDetachLimb::encode, PacketDetachLimb::decode);
    private final int entityId;
