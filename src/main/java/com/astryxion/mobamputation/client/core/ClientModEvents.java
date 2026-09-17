@@ -24,6 +24,7 @@ import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.entity.layers.VillagerProfessionLayer;
 import net.minecraft.client.renderer.entity.state.ZombieVillagerRenderState;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 
 public final class ClientModEvents {
    private static final Field MODEL_SET_FIELD = resolveArmorField(ArmorModelSet.class, 0);
@@ -41,7 +42,7 @@ public final class ClientModEvents {
       EntityRendererRegistry.register(ModEntities.GIB, RenderGib::new);
       LivingEntityRenderLayerRegistrationCallback.EVENT.register((entityType, renderer, helper, context) -> {
          replaceHumanoidArmorLayer(renderer, context);
-         if (entityType == EntityType.ZOMBIE_VILLAGER) {
+         if (entityType == EntityTypes.ZOMBIE_VILLAGER) {
             replaceZombieVillagerProfessionLayer(renderer, context);
          }
       });
