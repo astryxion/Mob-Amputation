@@ -100,8 +100,8 @@ public class RenderGib extends EntityRenderer<GibEntity, RenderGib.GibRenderStat
       if (!(alpha <= 0.0F)) {
          poseStack.pushPose();
          poseStack.translate((double)0.0F, verticalOffset(gib), (double)0.0F);
-         poseStack.mulPose(Axis.YP.rotationDegrees(gib.getYRot()));
-         poseStack.mulPose(Axis.XN.rotationDegrees(gib.getXRot()));
+         poseStack.rotate(Axis.YP.rotationDegrees(gib.getYRot()));
+         poseStack.rotate(Axis.XN.rotationDegrees(gib.getXRot()));
          poseStack.translate((double)0.0F, (double)1.5F, (double)0.0F);
          poseStack.scale(-1.0F, -1.0F, 1.0F);
          if (this.isZombieVillagerHead(gib)) {
@@ -199,7 +199,7 @@ public class RenderGib extends EntityRenderer<GibEntity, RenderGib.GibRenderStat
    private void renderVillagerOverlay(PoseStack poseStack, SubmitNodeCollector collector, int packedLight, float alpha, Identifier texture) {
       RenderType renderType = alpha >= 1.0F ? RenderTypes.entityCutout(texture) : RenderTypes.entityTranslucent(texture);
       int color = ARGB.color((int)(alpha * 255.0F), 255, 255, 255);
-      collector.submitModel(this.zombieVillagerOverlayModel, this.villagerOverlayState, poseStack, renderType, packedLight, OverlayTexture.NO_OVERLAY, color, null);
+      collector.submitModel(this.zombieVillagerOverlayModel, this.villagerOverlayState, poseStack, renderType, packedLight, OverlayTexture.NO_OVERLAY, color, null, 0);
    }
 
    private Identifier villagerLevelTexture(int level) {
@@ -244,8 +244,8 @@ public class RenderGib extends EntityRenderer<GibEntity, RenderGib.GibRenderStat
                poseStack.pushPose();
                this.model.translateToArm(gib, poseStack);
                poseStack.translate(leftHand ? 0.1 : -0.1, 0.62, (double)0.0F);
-               poseStack.mulPose(Axis.XP.rotationDegrees(-90.0F));
-               poseStack.mulPose(Axis.ZP.rotationDegrees(leftHand ? 180.0F : 0.0F));
+               poseStack.rotate(Axis.XP.rotationDegrees(-90.0F));
+               poseStack.rotate(Axis.ZP.rotationDegrees(leftHand ? 180.0F : 0.0F));
                this.submitItem(renderEntity, armItem, leftHand ? ItemDisplayContext.THIRD_PERSON_LEFT_HAND : ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, poseStack, collector, packedLight);
                poseStack.popPose();
             }
