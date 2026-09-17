@@ -4,7 +4,7 @@ import java.util.function.Consumer;
 import com.astryxion.mobamputation.common.core.AmputationRuleConfig;
 import com.astryxion.mobamputation.common.core.Config;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.EditBox;
@@ -65,9 +65,18 @@ public class MobAmputationConfigScreen extends Screen {
       int left = centerX - buttonWidth / 2;
       this.lifetimeLabelX = left;
       this.lifetimeLabelY = y - 12;
-      this.amputatedPartLifetimeField = new EditBox(this.font, left, y, buttonWidth, buttonHeight, AMPUTATED_PART_LIFETIME_LABEL);
+      this.amputatedPartLifetimeField = new EditBox(this.font, left, y, buttonWidth, buttonHeight, AMPUTATED_PART_LIFETIME_LABEL) {
+         @Override
+         public void insertText(String text) {
+            String before = this.getValue();
+            super.insertText(text);
+            String value = this.getValue();
+            if (!(value.isEmpty() || value.chars().allMatch(Character::isDigit))) {
+               this.setValue(before);
+            }
+         }
+      };
       this.amputatedPartLifetimeField.setValue(Integer.toString(this.amputatedPartLifetimeSeconds));
-      this.amputatedPartLifetimeField.setFilter((value) -> value.isEmpty() || value.chars().allMatch(Character::isDigit));
       this.amputatedPartLifetimeField.setTooltip(Tooltip.create(AMPUTATED_PART_LIFETIME_TOOLTIP));
       this.amputatedPartLifetimeField.setResponder((value) -> this.updateLifetimeFieldState());
       this.addRenderableWidget(this.amputatedPartLifetimeField);
@@ -85,9 +94,17 @@ public class MobAmputationConfigScreen extends Screen {
       y += 34;
       this.delayedDeathLabelX = left;
       this.delayedDeathLabelY = y - 14;
-      this.delayedDeathAfterDecapitationField = new EditBox(this.font, left, y, buttonWidth, buttonHeight, DELAYED_DEATH_AFTER_DECAPITATION_LABEL);
+      this.delayedDeathAfterDecapitationField = new EditBox(this.font, left, y, buttonWidth, buttonHeight, DELAYED_DEATH_AFTER_DECAPITATION_LABEL) {
+         @Override
+         public void insertText(String text) {
+            String before = this.getValue();
+            super.insertText(text);
+            if (!MobAmputationConfigScreen.this.isDecimalInput(this.getValue())) {
+               this.setValue(before);
+            }
+         }
+      };
       this.delayedDeathAfterDecapitationField.setValue(this.formatSeconds(this.delayedDeathAfterDecapitationSeconds));
-      this.delayedDeathAfterDecapitationField.setFilter(this::isDecimalInput);
       this.delayedDeathAfterDecapitationField.setTooltip(Tooltip.create(DELAYED_DEATH_AFTER_DECAPITATION_TOOLTIP));
       this.delayedDeathAfterDecapitationField.setResponder((value) -> this.updateDelayedDeathFieldState());
       this.addRenderableWidget(this.delayedDeathAfterDecapitationField);
@@ -99,12 +116,12 @@ public class MobAmputationConfigScreen extends Screen {
       this.addRenderableWidget(Button.builder(Component.translatable("gui.cancel"), (button) -> this.onClose()).bounds(centerX + 38, y, actionButtonWidth, 20).build());
    }
 
-   public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-      this.renderBackground(guiGraphics, mouseX, mouseY, partialTick);
-      guiGraphics.drawCenteredString(this.font, this.title, this.width / 2, 20, 16777215);
-      guiGraphics.drawString(this.font, AMPUTATED_PART_LIFETIME_LABEL, this.lifetimeLabelX, this.lifetimeLabelY, 16777215, false);
-      guiGraphics.drawString(this.font, DELAYED_DEATH_AFTER_DECAPITATION_LABEL, this.delayedDeathLabelX, this.delayedDeathLabelY, 16777215, false);
-      super.render(guiGraphics, mouseX, mouseY, partialTick);
+   public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+      this.extractBackground(graphics, mouseX, mouseY, partialTick);
+      graphics.centeredText(this.font, this.title, this.width / 2, 20, 16777215);
+      graphics.text(this.font, AMPUTATED_PART_LIFETIME_LABEL, this.lifetimeLabelX, this.lifetimeLabelY, 16777215, false);
+      graphics.text(this.font, DELAYED_DEATH_AFTER_DECAPITATION_LABEL, this.delayedDeathLabelX, this.delayedDeathLabelY, 16777215, false);
+      super.extractRenderState(graphics, mouseX, mouseY, partialTick);
    }
 
    public void onClose() {

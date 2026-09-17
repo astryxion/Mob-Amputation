@@ -16,7 +16,7 @@ public final class MobAmputationNetwork {
    }
 
    public static void init() {
-      PayloadTypeRegistry.playS2C().register(PacketDetachLimb.TYPE, PacketDetachLimb.STREAM_CODEC);
+      PayloadTypeRegistry.clientboundPlay().register(PacketDetachLimb.TYPE, PacketDetachLimb.STREAM_CODEC);
    }
 
    public static void sendToPlayer(ServerPlayer player, PacketDetachLimb packet) {

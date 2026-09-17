@@ -239,6 +239,7 @@ public final class EventHandlerClient {
       }
    }
 
+
    public static boolean isHeadDetached(int entityId) {
       DetachedState state = (DetachedState)DETACHED_STATES.get(entityId);
       return state != null && (state.mask & Limb.HEAD.bit()) != 0;

@@ -4,7 +4,7 @@ import com.astryxion.mobamputation.client.core.EventHandlerClient;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
@@ -12,7 +12,7 @@ import net.minecraft.resources.Identifier;
 public class PacketDetachLimb implements CustomPacketPayload {
    public static final Identifier ID = Identifier.fromNamespaceAndPath("mobamputation", "main");
    public static final CustomPacketPayload.Type<PacketDetachLimb> TYPE = new CustomPacketPayload.Type<>(ID);
-   public static final StreamCodec<FriendlyByteBuf, PacketDetachLimb> STREAM_CODEC = StreamCodec.of(PacketDetachLimb::encode, PacketDetachLimb::decode);
+   public static final StreamCodec<RegistryFriendlyByteBuf, PacketDetachLimb> STREAM_CODEC = StreamCodec.of(PacketDetachLimb::encode, PacketDetachLimb::decode);
    private final int entityId;
    private final int limbId;
 
@@ -21,12 +21,12 @@ public class PacketDetachLimb implements CustomPacketPayload {
       this.limbId = limbId;
    }
 
-   public static void encode(FriendlyByteBuf buffer, PacketDetachLimb packet) {
+   public static void encode(RegistryFriendlyByteBuf buffer, PacketDetachLimb packet) {
       buffer.writeVarInt(packet.entityId);
       buffer.writeByte(packet.limbId);
    }
 
-   public static PacketDetachLimb decode(FriendlyByteBuf buffer) {
+   public static PacketDetachLimb decode(RegistryFriendlyByteBuf buffer) {
       return new PacketDetachLimb(buffer.readVarInt(), buffer.readUnsignedByte());
    }
 

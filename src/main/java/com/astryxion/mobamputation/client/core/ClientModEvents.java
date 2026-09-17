@@ -8,9 +8,9 @@ import com.astryxion.mobamputation.common.init.ModEntities;
 import com.astryxion.mobamputation.common.init.ModParticles;
 import java.lang.reflect.Field;
 import java.util.List;
-import net.fabricmc.fabric.api.client.particle.v1.ParticleFactoryRegistry;
+import net.fabricmc.fabric.api.client.particle.v1.ParticleProviderRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityRenderLayerRegistrationCallback;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.monster.zombie.ZombieVillagerModel;
 import net.minecraft.client.renderer.entity.ArmorModelSet;
@@ -36,11 +36,11 @@ public final class ClientModEvents {
    }
 
    public static void register() {
-      ParticleFactoryRegistry.getInstance().register(ModParticles.RED_BLOOD, (sprites) -> new BloodParticle.Provider(sprites, false));
-      ParticleFactoryRegistry.getInstance().register(ModParticles.GREEN_BLOOD, (sprites) -> new BloodParticle.Provider(sprites, true));
+      ParticleProviderRegistry.getInstance().register(ModParticles.RED_BLOOD, (sprites) -> new BloodParticle.Provider(sprites, false));
+      ParticleProviderRegistry.getInstance().register(ModParticles.GREEN_BLOOD, (sprites) -> new BloodParticle.Provider(sprites, true));
       EntityRendererRegistry.register(ModEntities.GIB, RenderGib::new);
-      LivingEntityFeatureRendererRegistrationCallback.EVENT.register((entityType, renderer, helper, context) -> {
-         replaceHumanoidArmorLayer(livingRenderer(renderer), context);
+      LivingEntityRenderLayerRegistrationCallback.EVENT.register((entityType, renderer, helper, context) -> {
+         replaceHumanoidArmorLayer(renderer, context);
          if (entityType == EntityType.ZOMBIE_VILLAGER) {
             replaceZombieVillagerProfessionLayer(renderer, context);
          }
