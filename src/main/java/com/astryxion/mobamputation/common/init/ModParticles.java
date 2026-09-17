@@ -1,22 +1,20 @@
 package com.astryxion.mobamputation.common.init;
 
-import net.minecraft.core.particles.ParticleType;
+import net.fabricmc.fabric.api.particle.v1.FabricParticleTypes;
+import net.minecraft.core.Registry;
 import net.minecraft.core.particles.SimpleParticleType;
-import net.minecraftforge.registries.DeferredRegister;
-import net.minecraftforge.registries.ForgeRegistries;
-import net.minecraftforge.registries.RegistryObject;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 
 public final class ModParticles {
-   public static final DeferredRegister<ParticleType<?>> PARTICLES;
-   public static final RegistryObject<SimpleParticleType> RED_BLOOD;
-   public static final RegistryObject<SimpleParticleType> GREEN_BLOOD;
+   public static final SimpleParticleType RED_BLOOD = FabricParticleTypes.simple(false);
+   public static final SimpleParticleType GREEN_BLOOD = FabricParticleTypes.simple(false);
 
    private ModParticles() {
    }
 
-   static {
-      PARTICLES = DeferredRegister.create(ForgeRegistries.PARTICLE_TYPES, "mobamputation");
-      RED_BLOOD = PARTICLES.register("red_blood", () -> new SimpleParticleType(false));
-      GREEN_BLOOD = PARTICLES.register("green_blood", () -> new SimpleParticleType(false));
+   public static void register() {
+      Registry.register(BuiltInRegistries.PARTICLE_TYPE, new ResourceLocation("mobamputation", "red_blood"), RED_BLOOD);
+      Registry.register(BuiltInRegistries.PARTICLE_TYPE, new ResourceLocation("mobamputation", "green_blood"), GREEN_BLOOD);
    }
 }

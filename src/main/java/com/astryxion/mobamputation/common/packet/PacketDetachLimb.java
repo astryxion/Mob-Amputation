@@ -1,11 +1,10 @@
 package com.astryxion.mobamputation.common.packet;
 
-import java.util.function.Supplier;
 import com.astryxion.mobamputation.client.core.EventHandlerClient;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.fml.DistExecutor;
-import net.minecraftforge.network.NetworkEvent;
 
 public class PacketDetachLimb {
    private final int entityId;
@@ -25,9 +24,9 @@ public class PacketDetachLimb {
       return new PacketDetachLimb(buffer.readVarInt(), buffer.readUnsignedByte());
    }
 
-   public static void handle(PacketDetachLimb packet, Supplier<NetworkEvent.Context> contextSupplier) {
-      NetworkEvent.Context context = (NetworkEvent.Context)contextSupplier.get();
-      context.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> EventHandlerClient.handleDetachPacket(packet.entityId, packet.limbId)));
-      context.setPacketHandled(true);
+   public static void handle(PacketDetachLimb packet) {
+      if (FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT) {
+         Minecraft.getInstance().execute(() -> EventHandlerClient.handleDetachPacket(packet.entityId, packet.limbId));
+      }
    }
 }

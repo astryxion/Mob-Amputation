@@ -37,22 +37,22 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ArmorItem.Type;
-import net.minecraftforge.client.ForgeHooksClient;
+
 
 public class RenderGib extends EntityRenderer<GibEntity> {
    private static final float HEAD_HELMET_Y_OFFSET = 0.75F;
-   private static final ResourceLocation ZOMBIE_TEXTURE = ResourceLocation.withDefaultNamespace("textures/entity/zombie/zombie.png");
-   private static final ResourceLocation HUSK_TEXTURE = ResourceLocation.withDefaultNamespace("textures/entity/zombie/husk.png");
-   private static final ResourceLocation DROWNED_TEXTURE = ResourceLocation.withDefaultNamespace("textures/entity/zombie/drowned.png");
-   private static final ResourceLocation ZOMBIE_VILLAGER_TEXTURE = ResourceLocation.withDefaultNamespace("textures/entity/zombie_villager/zombie_villager.png");
-   private static final ResourceLocation ZOMBIFIED_PIGLIN_TEXTURE = ResourceLocation.withDefaultNamespace("textures/entity/piglin/zombified_piglin.png");
-   private static final ResourceLocation SKELETON_TEXTURE = ResourceLocation.withDefaultNamespace("textures/entity/skeleton/skeleton.png");
-   private static final ResourceLocation STRAY_TEXTURE = ResourceLocation.withDefaultNamespace("textures/entity/skeleton/stray.png");
-   private static final ResourceLocation WITHER_SKELETON_TEXTURE = ResourceLocation.withDefaultNamespace("textures/entity/skeleton/wither_skeleton.png");
-   private static final ResourceLocation COW_TEXTURE = ResourceLocation.withDefaultNamespace("textures/entity/cow/cow.png");
-   private static final ResourceLocation PIG_TEXTURE = ResourceLocation.withDefaultNamespace("textures/entity/pig/pig.png");
-   private static final ResourceLocation SHEEP_TEXTURE = ResourceLocation.withDefaultNamespace("textures/entity/sheep/sheep.png");
-   private static final ResourceLocation CHICKEN_TEXTURE = ResourceLocation.withDefaultNamespace("textures/entity/chicken.png");
+   private static final ResourceLocation ZOMBIE_TEXTURE = new ResourceLocation("textures/entity/zombie/zombie.png");
+   private static final ResourceLocation HUSK_TEXTURE = new ResourceLocation("textures/entity/zombie/husk.png");
+   private static final ResourceLocation DROWNED_TEXTURE = new ResourceLocation("textures/entity/zombie/drowned.png");
+   private static final ResourceLocation ZOMBIE_VILLAGER_TEXTURE = new ResourceLocation("textures/entity/zombie_villager/zombie_villager.png");
+   private static final ResourceLocation ZOMBIFIED_PIGLIN_TEXTURE = new ResourceLocation("textures/entity/piglin/zombified_piglin.png");
+   private static final ResourceLocation SKELETON_TEXTURE = new ResourceLocation("textures/entity/skeleton/skeleton.png");
+   private static final ResourceLocation STRAY_TEXTURE = new ResourceLocation("textures/entity/skeleton/stray.png");
+   private static final ResourceLocation WITHER_SKELETON_TEXTURE = new ResourceLocation("textures/entity/skeleton/wither_skeleton.png");
+   private static final ResourceLocation COW_TEXTURE = new ResourceLocation("textures/entity/cow/cow.png");
+   private static final ResourceLocation PIG_TEXTURE = new ResourceLocation("textures/entity/pig/pig.png");
+   private static final ResourceLocation SHEEP_TEXTURE = new ResourceLocation("textures/entity/sheep/sheep.png");
+   private static final ResourceLocation CHICKEN_TEXTURE = new ResourceLocation("textures/entity/chicken.png");
    private final ModelGib model = new ModelGib();
    private final ItemInHandRenderer itemInHandRenderer;
    private final HumanoidModel<LivingEntity> armorModel;
@@ -141,11 +141,11 @@ public class RenderGib extends EntityRenderer<GibEntity> {
       this.zombieVillagerOverlayModel.hatVisible(true);
       this.renderVillagerOverlay(poseStack, buffer, packedLight, alpha, ZOMBIE_VILLAGER_TEXTURE);
       if (gib.villagerTypeId() >= 0) {
-         ResourceLocation typeTexture = ResourceLocation.withDefaultNamespace("textures/entity/zombie_villager/type/" + BuiltInRegistries.VILLAGER_TYPE.getKey(BuiltInRegistries.VILLAGER_TYPE.byId(gib.villagerTypeId())).getPath() + ".png");
+         ResourceLocation typeTexture = new ResourceLocation("textures/entity/zombie_villager/type/" + BuiltInRegistries.VILLAGER_TYPE.getKey(BuiltInRegistries.VILLAGER_TYPE.byId(gib.villagerTypeId())).getPath() + ".png");
          this.renderVillagerOverlay(poseStack, buffer, packedLight, alpha, typeTexture);
          VillagerProfession profession = BuiltInRegistries.VILLAGER_PROFESSION.byId(gib.villagerProfessionId());
          if (profession != null && profession != VillagerProfession.NONE) {
-            ResourceLocation professionTexture = ResourceLocation.withDefaultNamespace("textures/entity/zombie_villager/profession/" + BuiltInRegistries.VILLAGER_PROFESSION.getKey(profession).getPath() + ".png");
+            ResourceLocation professionTexture = new ResourceLocation("textures/entity/zombie_villager/profession/" + BuiltInRegistries.VILLAGER_PROFESSION.getKey(profession).getPath() + ".png");
             this.renderVillagerOverlay(poseStack, buffer, packedLight, alpha, professionTexture);
             if (profession != VillagerProfession.NITWIT) {
                ResourceLocation levelTexture = this.villagerLevelTexture(gib.villagerLevel());
@@ -164,13 +164,13 @@ public class RenderGib extends EntityRenderer<GibEntity> {
 
    private ResourceLocation villagerLevelTexture(int level) {
       ResourceLocation levelName = switch (Mth.clamp(level, 1, 5)) {
-         case 1 -> ResourceLocation.withDefaultNamespace("stone");
-         case 2 -> ResourceLocation.withDefaultNamespace("iron");
-         case 3 -> ResourceLocation.withDefaultNamespace("gold");
-         case 4 -> ResourceLocation.withDefaultNamespace("emerald");
-         default -> ResourceLocation.withDefaultNamespace("diamond");
+         case 1 -> new ResourceLocation("stone");
+         case 2 -> new ResourceLocation("iron");
+         case 3 -> new ResourceLocation("gold");
+         case 4 -> new ResourceLocation("emerald");
+         default -> new ResourceLocation("diamond");
       };
-      return ResourceLocation.withDefaultNamespace("textures/entity/zombie_villager/profession_level/" + levelName.getPath() + ".png");
+      return new ResourceLocation("textures/entity/zombie_villager/profession_level/" + levelName.getPath() + ".png");
    }
 
    private void renderHeadItem(GibEntity gib, PoseStack poseStack, MultiBufferSource buffer, int packedLight, float alpha) {
@@ -218,7 +218,7 @@ public class RenderGib extends EntityRenderer<GibEntity> {
    }
 
    private boolean renderArmorHelmet(LivingEntity renderEntity, ItemStack headItem, ArmorItem armorItem, PoseStack poseStack, MultiBufferSource buffer, int packedLight, float alpha) {
-      Model armorModel = ForgeHooksClient.getArmorModel(renderEntity, headItem, EquipmentSlot.HEAD, this.armorModel);
+      Model armorModel = this.armorModel;
       if (armorModel instanceof HumanoidModel<?> humanoidModel) {
          setHeadOnlyVisible(humanoidModel);
          poseStack.translate(0.0F, 0.75F, 0.0F);
@@ -243,7 +243,7 @@ public class RenderGib extends EntityRenderer<GibEntity> {
    private void renderArmorModel(LivingEntity renderEntity, ItemStack headItem, ArmorItem armorItem, HumanoidModel<?> armorModel, PoseStack poseStack, MultiBufferSource buffer, int packedLight, float red, float green, float blue, float alpha, String type) {
       String var10000 = armorItem.getMaterial().getName();
       String texturePath = "textures/models/armor/" + var10000 + "_layer_1" + (type == null ? "" : "_" + type) + ".png";
-      ResourceLocation texture = ResourceLocation.tryParse(ForgeHooksClient.getArmorTexture(renderEntity, headItem, texturePath, EquipmentSlot.HEAD, type));
+      ResourceLocation texture = ResourceLocation.tryParse(texturePath);
       if (texture != null) {
          VertexConsumer consumer = ItemRenderer.getArmorFoilBuffer(buffer, RenderType.entityTranslucent(texture), false, headItem.hasFoil());
          armorModel.renderToBuffer(poseStack, consumer, packedLight, OverlayTexture.NO_OVERLAY, red, green, blue, alpha);

@@ -1,22 +1,25 @@
 package com.astryxion.mobamputation.common.core;
 
-import com.electronwill.nightconfig.core.file.CommentedFileConfig;
 import com.mojang.logging.LogUtils;
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.OptionalInt;
 import java.util.Set;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
-import net.minecraftforge.common.ForgeConfigSpec;
-import net.minecraftforge.fml.config.ModConfig;
-import net.minecraftforge.registries.ForgeRegistries;
-import org.apache.commons.lang3.tuple.Pair;
 import org.slf4j.Logger;
 
 public final class Config {
@@ -41,11 +44,11 @@ public final class Config {
    public static final boolean DEFAULT_INFINITE_BLOOD_PARTICLES = false;
    public static final boolean DEFAULT_GREEN_BLOOD = false;
    public static final boolean DEFAULT_SHOW_PLAYER_GIBS = true;
-   public static final ForgeConfigSpec COMMON_SPEC;
-   public static final ForgeConfigSpec CLIENT_SPEC;
+   public static final ConfigSpec COMMON_SPEC;
+   public static final ConfigSpec CLIENT_SPEC;
    public static final Common COMMON;
    public static final Client CLIENT;
-   private static ModConfig commonModConfig;
+   private static Path commonConfigPath;
    private static long commonConfigLastModified = Long.MIN_VALUE;
    private static Set<ResourceLocation> cachedMobBlacklist = Set.of();
    private static int cachedMobBlacklistHash = Integer.MIN_VALUE;
@@ -53,8 +56,8 @@ public final class Config {
    private Config() {
    }
 
-   public static void bindCommonModConfig(ModConfig config) {
-      commonModConfig = config;
+   public static void bindCommonModConfig(Path config) {
+      commonConfigPath = config;
       touchCommonConfigTimestamp();
       onCommonConfigReload();
    }
@@ -77,8 +80,6 @@ public final class Config {
          return;
       }
 
-      // Forge caches ConfigValue.get() results. Reloading the toml file does not clear them,
-      // so removals from lists (like mobBlacklist) would otherwise stick until restart.
       COMMON.headlessDeath.clearCache();
       COMMON.toolEffect.clearCache();
       COMMON.gibChance.clearCache();
@@ -96,11 +97,11 @@ public final class Config {
    }
 
    public static void pollCommonConfigReload() {
-      if (commonModConfig == null || !COMMON_SPEC.isLoaded()) {
+      if (commonConfigPath == null || !COMMON_SPEC.isLoaded()) {
          return;
       }
 
-      Path path = commonModConfig.getFullPath();
+      Path path = commonConfigPath;
       if (path == null || !Files.exists(path)) {
          return;
       }
@@ -112,23 +113,20 @@ public final class Config {
          }
 
          commonConfigLastModified = modified;
-         Object data = commonModConfig.getConfigData();
-         if (data instanceof CommentedFileConfig fileConfig) {
-            fileConfig.load();
-            onCommonConfigReload();
-            LOGGER.info("Reloaded mobamputation-common.toml (mob blacklist: {})", getMobBlacklist());
-         }
+         COMMON_SPEC.load();
+         onCommonConfigReload();
+         LOGGER.info("Reloaded mobamputation-common.toml (mob blacklist: {})", getMobBlacklist());
       } catch (IOException | RuntimeException exception) {
          LOGGER.warn("Failed to reload mobamputation-common.toml", exception);
       }
    }
 
    private static void touchCommonConfigTimestamp() {
-      if (commonModConfig == null) {
+      if (commonConfigPath == null) {
          return;
       }
 
-      Path path = commonModConfig.getFullPath();
+      Path path = commonConfigPath;
       if (path == null || !Files.exists(path)) {
          return;
       }
@@ -145,7 +143,7 @@ public final class Config {
          return false;
       }
 
-      ResourceLocation id = ForgeRegistries.ENTITY_TYPES.getKey(entity.getType());
+      ResourceLocation id = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
       return id != null && getMobBlacklist().contains(id);
    }
 
@@ -154,7 +152,7 @@ public final class Config {
          return false;
       }
 
-      ResourceLocation id = ForgeRegistries.ENTITY_TYPES.getKey(entityType);
+      ResourceLocation id = BuiltInRegistries.ENTITY_TYPE.getKey(entityType);
       return id != null && getMobBlacklist().contains(id);
    }
 
@@ -244,8 +242,8 @@ public final class Config {
 
    public static OptionalInt getProjectileChance(Entity projectile) {
       String typeId = "";
-      if (ForgeRegistries.ENTITY_TYPES.containsValue(projectile.getType())) {
-         typeId = String.valueOf(ForgeRegistries.ENTITY_TYPES.getKey(projectile.getType()));
+      if (BuiltInRegistries.ENTITY_TYPE.getKey(projectile.getType()) != null) {
+         typeId = String.valueOf(BuiltInRegistries.ENTITY_TYPE.getKey(projectile.getType()));
       }
 
       for(String entry : COMMON.projectileList.get()) {
@@ -272,31 +270,35 @@ public final class Config {
    }
 
    static {
-      Pair<Common, ForgeConfigSpec> commonSpec = (new ForgeConfigSpec.Builder()).configure(Common::new);
-      Pair<Client, ForgeConfigSpec> clientSpec = (new ForgeConfigSpec.Builder()).configure(Client::new);
-      COMMON = (Common)commonSpec.getLeft();
-      CLIENT = (Client)clientSpec.getLeft();
-      COMMON_SPEC = (ForgeConfigSpec)commonSpec.getRight();
-      CLIENT_SPEC = (ForgeConfigSpec)clientSpec.getRight();
+      Path configDir = FabricLoader.getInstance().getConfigDir();
+      Builder commonBuilder = new Builder(configDir.resolve("mobamputation-common.toml"));
+      COMMON = new Common(commonBuilder);
+      COMMON_SPEC = commonBuilder.build();
+      Builder clientBuilder = new Builder(configDir.resolve("mobamputation-client.toml"));
+      CLIENT = new Client(clientBuilder);
+      CLIENT_SPEC = clientBuilder.build();
+      COMMON_SPEC.loadOrCreate();
+      CLIENT_SPEC.loadOrCreate();
+      bindCommonModConfig(COMMON_SPEC.path);
    }
 
    public static final class Common {
-      public final ForgeConfigSpec.BooleanValue headlessDeath;
-      public final ForgeConfigSpec.BooleanValue toolEffect;
-      public final ForgeConfigSpec.IntValue gibChance;
-      public final ForgeConfigSpec.BooleanValue allowProjectileGibbing;
-      public final ForgeConfigSpec.BooleanValue playerGibs;
-      public final ForgeConfigSpec.BooleanValue enableArmAmputation;
-      public final ForgeConfigSpec.BooleanValue enableHeadAmputation;
-      public final ForgeConfigSpec.BooleanValue enableLegAmputation;
-      public final ForgeConfigSpec.BooleanValue enableAnimalDecapitation;
-      public final ForgeConfigSpec.DoubleValue headlessDeathDelaySeconds;
-      public final ForgeConfigSpec.IntValue gibTime;
-      public final ForgeConfigSpec.IntValue gibGroundTime;
-      public final ForgeConfigSpec.ConfigValue<List<? extends String>> mobBlacklist;
-      public final ForgeConfigSpec.ConfigValue<List<? extends String>> projectileList;
+      public final BooleanValue headlessDeath;
+      public final BooleanValue toolEffect;
+      public final IntValue gibChance;
+      public final BooleanValue allowProjectileGibbing;
+      public final BooleanValue playerGibs;
+      public final BooleanValue enableArmAmputation;
+      public final BooleanValue enableHeadAmputation;
+      public final BooleanValue enableLegAmputation;
+      public final BooleanValue enableAnimalDecapitation;
+      public final DoubleValue headlessDeathDelaySeconds;
+      public final IntValue gibTime;
+      public final IntValue gibGroundTime;
+      public final ConfigValue<List<? extends String>> mobBlacklist;
+      public final ConfigValue<List<? extends String>> projectileList;
 
-      private Common(ForgeConfigSpec.Builder builder) {
+      private Common(Builder builder) {
          builder.push("gameplay");
          this.headlessDeath = builder.comment("If true, mobs that lose their head die after the original 40-99 tick delay (about 2-5 seconds).").define("headlessDeath", true);
          this.toolEffect = builder.comment("Use the original tool-based detach chances for melee and the original 33% fallback for projectiles.").define("toolEffect", true);
@@ -317,14 +319,14 @@ public final class Config {
    }
 
    public static final class Client {
-      public final ForgeConfigSpec.BooleanValue blood;
-      public final ForgeConfigSpec.IntValue bloodCount;
-      public final ForgeConfigSpec.BooleanValue bloodSplurt;
-      public final ForgeConfigSpec.BooleanValue infiniteBloodParticles;
-      public final ForgeConfigSpec.BooleanValue greenBlood;
-      public final ForgeConfigSpec.BooleanValue showPlayerGibs;
+      public final BooleanValue blood;
+      public final IntValue bloodCount;
+      public final BooleanValue bloodSplurt;
+      public final BooleanValue infiniteBloodParticles;
+      public final BooleanValue greenBlood;
+      public final BooleanValue showPlayerGibs;
 
-      private Client(ForgeConfigSpec.Builder builder) {
+      private Client(Builder builder) {
          builder.push("client");
          this.blood = builder.comment("Render blood particles on dismemberment.").define("blood", true);
          this.bloodCount = builder.comment("Amount of particles per blood burst.").defineInRange("bloodCount", 20, 1, 1000);
@@ -334,5 +336,312 @@ public final class Config {
          this.showPlayerGibs = builder.comment("Render detached limbs for other players when the server allows it.").define("showPlayerGibs", true);
          builder.pop();
       }
+   }
+
+   public static final class ConfigSpec {
+      final Path path;
+      private final List<SpecEntry> entries;
+      private boolean loaded;
+
+      private ConfigSpec(Path path, List<SpecEntry> entries) {
+         this.path = path;
+         this.entries = entries;
+      }
+
+      public boolean isLoaded() {
+         return this.loaded;
+      }
+
+      public void save() {
+         try {
+            Files.createDirectories(this.path.getParent());
+            try (BufferedWriter writer = Files.newBufferedWriter(this.path, StandardCharsets.UTF_8)) {
+               String currentSection = null;
+               for (SpecEntry entry : this.entries) {
+                  if (currentSection == null || !currentSection.equals(entry.section)) {
+                     if (currentSection != null) {
+                        writer.newLine();
+                     }
+                     writer.write("[" + entry.section + "]");
+                     writer.newLine();
+                     currentSection = entry.section;
+                  }
+                  if (entry.comment != null && !entry.comment.isBlank()) {
+                     for (String line : entry.comment.split("\n", -1)) {
+                        writer.write("# " + line);
+                        writer.newLine();
+                     }
+                  }
+                  writer.write(entry.key + " = " + entry.current.toToml());
+                  writer.newLine();
+               }
+            }
+            this.loaded = true;
+         } catch (IOException exception) {
+            LOGGER.warn("Failed to save {}", this.path, exception);
+         }
+      }
+
+      private void loadOrCreate() {
+         if (!Files.exists(this.path)) {
+            this.save();
+            return;
+         }
+         this.load();
+      }
+
+      private void load() {
+         try {
+            Map<String, String> values = readToml(this.path);
+            for (SpecEntry entry : this.entries) {
+               String raw = values.get(entry.section + "." + entry.key);
+               if (raw != null) {
+                  entry.current.parse(raw);
+               }
+            }
+            this.loaded = true;
+         } catch (IOException | RuntimeException exception) {
+            LOGGER.warn("Failed to load {}", this.path, exception);
+            this.loaded = true;
+         }
+      }
+   }
+
+   public static final class BooleanValue extends ConfigValue<Boolean> {
+      private BooleanValue(boolean value) {
+         super(value);
+      }
+   }
+
+   public static final class IntValue extends ConfigValue<Integer> {
+      private final int min;
+      private final int max;
+
+      private IntValue(int value, int min, int max) {
+         super(value);
+         this.min = min;
+         this.max = max;
+      }
+
+      @Override
+      public void set(Integer value) {
+         super.set(Mth.clamp(value, this.min, this.max));
+      }
+
+      @Override
+      void parse(String raw) {
+         this.set(Integer.parseInt(raw.trim()));
+      }
+   }
+
+   public static final class DoubleValue extends ConfigValue<Double> {
+      private final double min;
+      private final double max;
+
+      private DoubleValue(double value, double min, double max) {
+         super(value);
+         this.min = min;
+         this.max = max;
+      }
+
+      @Override
+      public void set(Double value) {
+         super.set(Mth.clamp(value, this.min, this.max));
+      }
+
+      @Override
+      void parse(String raw) {
+         this.set(Double.parseDouble(raw.trim()));
+      }
+   }
+
+   public static class ConfigValue<T> {
+      protected T value;
+
+      private ConfigValue(T value) {
+         this.value = value;
+      }
+
+      public T get() {
+         return this.value;
+      }
+
+      public void set(T value) {
+         this.value = value;
+      }
+
+      public void clearCache() {
+      }
+
+      void parse(String raw) {
+         String trimmed = raw.trim();
+         if (this.value instanceof Boolean) {
+            this.value = (T) Boolean.valueOf(trimmed);
+         } else if (this.value instanceof List) {
+            this.value = (T) parseStringList(trimmed);
+         } else {
+            this.value = (T) trimmed;
+         }
+      }
+
+      String toToml() {
+         if (this.value instanceof String string) {
+            return "\"" + string.replace("\"", "\\\"") + "\"";
+         }
+         if (this.value instanceof List<?> list) {
+            StringBuilder builder = new StringBuilder("[");
+            boolean first = true;
+            for (Object entry : list) {
+               if (!first) {
+                  builder.append(", ");
+               }
+               first = false;
+               builder.append("\"").append(String.valueOf(entry).replace("\"", "\\\"")).append("\"");
+            }
+            builder.append("]");
+            return builder.toString();
+         }
+         return String.valueOf(this.value);
+      }
+   }
+
+   private static final class Builder {
+      private final Path path;
+      private final List<SpecEntry> entries = new ArrayList<>();
+      private String section = "";
+      private String pendingComment = "";
+
+      private Builder(Path path) {
+         this.path = path;
+      }
+
+      private Builder push(String section) {
+         this.section = section;
+         return this;
+      }
+
+      private Builder pop() {
+         this.section = "";
+         return this;
+      }
+
+      private Builder comment(String comment) {
+         this.pendingComment = comment;
+         return this;
+      }
+
+      private BooleanValue define(String key, boolean defaultValue) {
+         BooleanValue value = new BooleanValue(defaultValue);
+         this.add(key, value);
+         return value;
+      }
+
+      private IntValue defineInRange(String key, int defaultValue, int min, int max) {
+         IntValue value = new IntValue(defaultValue, min, max);
+         this.add(key, value);
+         return value;
+      }
+
+      private DoubleValue defineInRange(String key, double defaultValue, double min, double max) {
+         DoubleValue value = new DoubleValue(defaultValue, min, max);
+         this.add(key, value);
+         return value;
+      }
+
+      private ConfigValue<List<? extends String>> defineList(String key, List<? extends String> defaultValue, java.util.function.Predicate<Object> validator) {
+         ConfigValue<List<? extends String>> value = new ConfigValue<>(new ArrayList<>(defaultValue));
+         this.add(key, value);
+         return value;
+      }
+
+      private ConfigValue<List<? extends String>> defineListAllowEmpty(List<String> path, java.util.function.Supplier<List<? extends String>> defaultSupplier, java.util.function.Predicate<Object> validator) {
+         return this.defineList(path.get(path.size() - 1), defaultSupplier.get(), validator);
+      }
+
+      private void add(String key, ConfigValue<?> value) {
+         this.entries.add(new SpecEntry(this.section, key, this.pendingComment, value));
+         this.pendingComment = "";
+      }
+
+      private ConfigSpec build() {
+         return new ConfigSpec(this.path, List.copyOf(this.entries));
+      }
+   }
+
+   private static final class SpecEntry {
+      private final String section;
+      private final String key;
+      private final String comment;
+      private final ConfigValue<?> current;
+
+      private SpecEntry(String section, String key, String comment, ConfigValue<?> current) {
+         this.section = section;
+         this.key = key;
+         this.comment = comment;
+         this.current = current;
+      }
+   }
+
+   private static Map<String, String> readToml(Path path) throws IOException {
+      Map<String, String> values = new LinkedHashMap<>();
+      String section = "";
+      try (BufferedReader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
+         String line;
+         while ((line = reader.readLine()) != null) {
+            String trimmed = line.trim();
+            if (trimmed.isEmpty() || trimmed.startsWith("#")) {
+               continue;
+            }
+            if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
+               section = trimmed.substring(1, trimmed.length() - 1).trim();
+               continue;
+            }
+            int separator = trimmed.indexOf('=');
+            if (separator <= 0) {
+               continue;
+            }
+            String key = trimmed.substring(0, separator).trim();
+            String value = trimmed.substring(separator + 1).trim();
+            values.put(section + "." + key, value);
+         }
+      }
+      return values;
+   }
+
+   private static List<String> parseStringList(String raw) {
+      String trimmed = raw.trim();
+      if (trimmed.equals("[]") || trimmed.isEmpty()) {
+         return new ArrayList<>();
+      }
+      if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
+         trimmed = trimmed.substring(1, trimmed.length() - 1).trim();
+      }
+      if (trimmed.isEmpty()) {
+         return new ArrayList<>();
+      }
+      List<String> result = new ArrayList<>();
+      StringBuilder current = new StringBuilder();
+      boolean inQuotes = false;
+      for (int i = 0; i < trimmed.length(); ++i) {
+         char character = trimmed.charAt(i);
+         if (character == '"') {
+            inQuotes = !inQuotes;
+            continue;
+         }
+         if (character == ',' && !inQuotes) {
+            String entry = current.toString().trim();
+            if (!entry.isEmpty()) {
+               result.add(entry);
+            }
+            current.setLength(0);
+         } else {
+            current.append(character);
+         }
+      }
+      String entry = current.toString().trim();
+      if (!entry.isEmpty()) {
+         result.add(entry);
+      }
+      return result;
    }
 }

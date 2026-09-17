@@ -11,6 +11,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -27,7 +28,6 @@ import net.minecraft.world.entity.npc.VillagerDataHolder;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.NetworkHooks;
 
 public class GibEntity extends Entity {
    private static final EntityDataAccessor<Integer> DATA_LIMB;
@@ -52,7 +52,7 @@ public class GibEntity extends Entity {
    }
 
    public GibEntity(Level level, LivingEntity owner, Limb limb) {
-      this((EntityType)ModEntities.GIB.get(), level);
+      this((EntityType)ModEntities.GIB, level);
       this.entityData.set(DATA_LIMB, limb.ordinal());
       this.entityData.set(DATA_APPEARANCE, GibHelper.appearanceFor(owner).ordinal());
       this.entityData.set(DATA_OWNER, Optional.of(owner.getUUID()));
@@ -224,7 +224,7 @@ public class GibEntity extends Entity {
    }
 
    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-      return NetworkHooks.getEntitySpawningPacket(this);
+      return new ClientboundAddEntityPacket(this);
    }
 
    public Limb limb() {

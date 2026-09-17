@@ -11,6 +11,9 @@ import com.astryxion.mobamputation.common.entity.GibEntity;
 import com.astryxion.mobamputation.common.network.MobAmputationNetwork;
 import com.astryxion.mobamputation.common.packet.PacketDetachLimb;
 import com.astryxion.mobamputation.common.util.GibHelper;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.EntityTrackingEvents;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.damagesource.DamageSource;
@@ -36,21 +39,7 @@ import net.minecraft.world.item.ShovelItem;
 import net.minecraft.world.item.SwordItem;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.TickEvent.Phase;
-import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
-import net.minecraftforge.event.entity.living.LivingHurtEvent;
-import net.minecraftforge.event.entity.player.PlayerEvent;
-import net.minecraftforge.event.server.ServerStoppingEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
-import net.minecraftforge.fml.common.Mod.EventBusSubscriber.Bus;
-import net.minecraftforge.network.PacketDistributor;
 
-@EventBusSubscriber(
-   modid = "mobamputation",
-   bus = Bus.FORGE
-)
 public final class EventHandlerServer {
    private static final UUID LEG_SPEED_MODIFIER_ID = UUID.fromString("37950609-8f5e-4d73-9dca-8ea690aa0ee4");
    private static final Map<LivingEntity, Integer> DETACHED_LIMBS = new IdentityHashMap();
@@ -59,11 +48,14 @@ public final class EventHandlerServer {
    private EventHandlerServer() {
    }
 
-   @SubscribeEvent
-   public static void onLivingHurt(LivingHurtEvent event) {
-      LivingEntity target = event.getEntity();
-      if (!target.level().isClientSide() && target.isAlive() && !target.isBaby() && isSupported(target) && !(event.getAmount() <= 0.0F)) {
-         DamageSource source = event.getSource();
+   public static void register() {
+      EntityTrackingEvents.START_TRACKING.register((entity, player) -> onStartTracking(player, entity));
+      ServerTickEvents.END_SERVER_TICK.register((server) -> onServerTick());
+      ServerLifecycleEvents.SERVER_STOPPING.register((server) -> onServerStopping());
+   }
+
+   public static void onLivingHurt(LivingEntity target, DamageSource source, float amount) {
+      if (!target.level().isClientSide() && target.isAlive() && !target.isBaby() && isSupported(target) && !(amount <= 0.0F)) {
          Entity directEntity = source.getDirectEntity();
          Entity attacker = source.getEntity();
          if (target != attacker && target != directEntity) {
@@ -76,35 +68,27 @@ public final class EventHandlerServer {
       }
    }
 
-   @SubscribeEvent
-   public static void onStartTracking(PlayerEvent.StartTracking event) {
-      Player var3 = event.getEntity();
-      if (var3 instanceof ServerPlayer player) {
-         Entity var8 = event.getTarget();
-         if (var8 instanceof LivingEntity living) {
-            int mask = (Integer)DETACHED_LIMBS.getOrDefault(living, 0);
-            if (mask == 0) {
-               return;
-            }
-
-            for(Limb limb : Limb.values()) {
-               if ((mask & limb.bit()) != 0) {
-                  MobAmputationNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new PacketDetachLimb(living.getId(), limb.ordinal()));
-               }
-            }
-
+   public static void onStartTracking(ServerPlayer player, Entity target) {
+      if (target instanceof LivingEntity living) {
+         int mask = (Integer)DETACHED_LIMBS.getOrDefault(living, 0);
+         if (mask == 0) {
             return;
          }
-      }
 
+         for(Limb limb : Limb.values()) {
+            if ((mask & limb.bit()) != 0) {
+               MobAmputationNetwork.sendToPlayer(player, new PacketDetachLimb(living.getId(), limb.ordinal()));
+            }
+         }
+
+         return;
+      }
    }
 
-   @SubscribeEvent
-   public static void onEntityLeave(EntityLeaveLevelEvent event) {
-      if (!event.getLevel().isClientSide()) {
-         Entity var2 = event.getEntity();
-         if (var2 instanceof LivingEntity) {
-            LivingEntity living = (LivingEntity)var2;
+   public static void onEntityLeave(Entity entity) {
+      if (!entity.level().isClientSide()) {
+         if (entity instanceof LivingEntity) {
+            LivingEntity living = (LivingEntity)entity;
             clearLegPenalty(living);
             DETACHED_LIMBS.remove(living);
             HEADLESS_TIME.remove(living);
@@ -113,46 +97,41 @@ public final class EventHandlerServer {
 
    }
 
-   @SubscribeEvent
-   public static void onServerTick(TickEvent.ServerTickEvent event) {
-      if (event.phase == Phase.END) {
-         Iterator<Map.Entry<LivingEntity, Integer>> detachedIterator = DETACHED_LIMBS.entrySet().iterator();
+   public static void onServerTick() {
+      Iterator<Map.Entry<LivingEntity, Integer>> detachedIterator = DETACHED_LIMBS.entrySet().iterator();
 
-         while(detachedIterator.hasNext()) {
-            Map.Entry<LivingEntity, Integer> entry = (Map.Entry)detachedIterator.next();
-            LivingEntity living = (LivingEntity)entry.getKey();
-            if (!living.isAlive()) {
-               clearLegPenalty(living);
-               detachedIterator.remove();
-               HEADLESS_TIME.remove(living);
-            } else {
-               updateLegPenalty(living, (Integer)entry.getValue());
-            }
+      while(detachedIterator.hasNext()) {
+         Map.Entry<LivingEntity, Integer> entry = (Map.Entry)detachedIterator.next();
+         LivingEntity living = (LivingEntity)entry.getKey();
+         if (!living.isAlive()) {
+            clearLegPenalty(living);
+            detachedIterator.remove();
+            HEADLESS_TIME.remove(living);
+         } else {
+            updateLegPenalty(living, (Integer)entry.getValue());
          }
+      }
 
-         Iterator<Map.Entry<LivingEntity, Integer>> iterator = HEADLESS_TIME.entrySet().iterator();
+      Iterator<Map.Entry<LivingEntity, Integer>> iterator = HEADLESS_TIME.entrySet().iterator();
 
-         while(iterator.hasNext()) {
-            Map.Entry<LivingEntity, Integer> entry = (Map.Entry)iterator.next();
-            LivingEntity living = (LivingEntity)entry.getKey();
-            if (!living.isAlive()) {
+      while(iterator.hasNext()) {
+         Map.Entry<LivingEntity, Integer> entry = (Map.Entry)iterator.next();
+         LivingEntity living = (LivingEntity)entry.getKey();
+         if (!living.isAlive()) {
+            iterator.remove();
+         } else {
+            int remaining = (Integer)entry.getValue() - 1;
+            if (remaining <= 0) {
+               living.hurt(living.level().damageSources().genericKill(), 200.0F);
                iterator.remove();
             } else {
-               int remaining = (Integer)entry.getValue() - 1;
-               if (remaining <= 0) {
-                  living.hurt(living.level().damageSources().genericKill(), 200.0F);
-                  iterator.remove();
-               } else {
-                  entry.setValue(remaining);
-               }
+               entry.setValue(remaining);
             }
          }
-
       }
    }
 
-   @SubscribeEvent
-   public static void onServerStopping(ServerStoppingEvent event) {
+   public static void onServerStopping() {
       DETACHED_LIMBS.clear();
       HEADLESS_TIME.clear();
    }
@@ -374,7 +353,7 @@ public final class EventHandlerServer {
 
          updateLegPenalty(living, currentMask | limb.bit());
          living.level().addFreshEntity(new GibEntity(living.level(), living, limb));
-         MobAmputationNetwork.CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> living), new PacketDetachLimb(living.getId(), limb.ordinal()));
+         MobAmputationNetwork.sendToTrackingAndSelf(living, new PacketDetachLimb(living.getId(), limb.ordinal()));
       }
    }
 

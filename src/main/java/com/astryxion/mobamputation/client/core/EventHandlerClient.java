@@ -41,21 +41,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
-import net.minecraftforge.client.event.RenderLivingEvent;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.TickEvent.Phase;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
-import net.minecraftforge.fml.common.Mod.EventBusSubscriber.Bus;
-import net.minecraftforge.fml.util.ObfuscationReflectionHelper;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import com.mojang.blaze3d.vertex.PoseStack;
 
-@EventBusSubscriber(
-   modid = "mobamputation",
-   value = {Dist.CLIENT},
-   bus = Bus.FORGE
-)
 public final class EventHandlerClient {
    private static final float DOUBLE_LEG_AMPUTATION_BODY_DROP = 0.84375F;
    private static final float DOUBLE_LEG_AMPUTATION_DROP_GRAVITY = 0.04F;
@@ -80,6 +69,11 @@ public final class EventHandlerClient {
    private static final int CHICKEN_RED_THING = 7;
 
    private EventHandlerClient() {
+   }
+
+   public static void register() {
+      ClientTickEvents.END_CLIENT_TICK.register((client) -> onClientTick());
+      ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> onLogout());
    }
 
    public static boolean isHeadDetached(int entityId) {
@@ -148,16 +142,14 @@ public final class EventHandlerClient {
       }
    }
 
-   @SubscribeEvent
-   public static void onRenderLivingPre(RenderLivingEvent.Pre<?, ?> event) {
-      DetachedState state = (DetachedState)DETACHED_STATES.get(event.getEntity().getId());
+   public static void onRenderLivingPre(LivingEntityRenderer<?, ?> renderer, LivingEntity living, PoseStack poseStack, float partialTick) {
+      DetachedState state = (DetachedState)DETACHED_STATES.get(living.getId());
       if (state != null && state.mask != 0) {
-         LivingEntity living = event.getEntity();
-         EntityModel<?> model = event.getRenderer().getModel();
+         EntityModel<?> model = renderer.getModel();
          if (model instanceof QuadrupedModel<?> quadrupedModel) {
-            applyQuadrupedDetachedParts(event, state, living, quadrupedModel);
+            applyQuadrupedDetachedParts(poseStack, partialTick, state, living, quadrupedModel);
          } else if (model instanceof ChickenModel<?> chickenModel) {
-            applyChickenDetachedParts(event, state, living, chickenModel);
+            applyChickenDetachedParts(poseStack, partialTick, state, living, chickenModel);
          } else if (model instanceof HumanoidModel) {
                HumanoidModel<?> humanoidModel = (HumanoidModel)model;
                boolean var30 = humanoidModel.head.visible;
@@ -249,7 +241,7 @@ public final class EventHandlerClient {
                }
 
                if ((state.mask & Limb.LEFT_LEG.bit()) != 0 && (state.mask & Limb.RIGHT_LEG.bit()) != 0) {
-                  event.getPoseStack().translate((double)0.0F, (double)(-state.collapseDrop(event.getPartialTick())), (double)0.0F);
+                  poseStack.translate((double)0.0F, (double)(-state.collapseDrop(partialTick)), (double)0.0F);
                }
 
                VisibilitySnapshot snapshot = new VisibilitySnapshot(var30, hatVisible, leftArmVisible, rightArmVisible, leftLegVisible, rightLegVisible, hiddenHeadItem, headItemHidden, hiddenMainHandItem, mainHandItemHidden, hiddenOffhandItem, offhandItemHidden, bodyXRot, leftArmXRot, rightArmXRot, headY, bodyY, leftArmY, rightArmY, headXRot, headZ, bodyZ, leftArmZ, rightArmZ);
@@ -258,16 +250,15 @@ public final class EventHandlerClient {
       }
    }
 
-   @SubscribeEvent
-   public static void onRenderLivingPost(RenderLivingEvent.Post<?, ?> event) {
-      List<PartVisibility> animalSnapshot = (List)ANIMAL_PART_SNAPSHOTS.remove(event.getEntity().getId());
+   public static void onRenderLivingPost(LivingEntityRenderer<?, ?> renderer, LivingEntity living) {
+      List<PartVisibility> animalSnapshot = (List)ANIMAL_PART_SNAPSHOTS.remove(living.getId());
       if (animalSnapshot != null) {
          restorePartVisibility(animalSnapshot);
       }
 
-      EntityModel var2 = event.getRenderer().getModel();
+      EntityModel var2 = renderer.getModel();
       if (var2 instanceof HumanoidModel<?> humanoidModel) {
-         VisibilitySnapshot snapshot = (VisibilitySnapshot)VISIBILITY_SNAPSHOTS.remove(event.getEntity().getId());
+         VisibilitySnapshot snapshot = (VisibilitySnapshot)VISIBILITY_SNAPSHOTS.remove(living.getId());
          if (snapshot != null) {
             humanoidModel.head.visible = snapshot.headVisible();
             humanoidModel.hat.visible = snapshot.hatVisible();
@@ -288,31 +279,29 @@ public final class EventHandlerClient {
             humanoidModel.leftArm.z = snapshot.leftArmZ();
             humanoidModel.rightArm.z = snapshot.rightArmZ();
             if (snapshot.headItemHidden()) {
-               event.getEntity().setItemSlot(EquipmentSlot.HEAD, snapshot.headItem());
+               living.setItemSlot(EquipmentSlot.HEAD, snapshot.headItem());
             }
 
             if (snapshot.mainHandItemHidden()) {
-               event.getEntity().setItemSlot(EquipmentSlot.MAINHAND, snapshot.mainHandItem());
+               living.setItemSlot(EquipmentSlot.MAINHAND, snapshot.mainHandItem());
             }
 
             if (snapshot.offhandItemHidden()) {
-               event.getEntity().setItemSlot(EquipmentSlot.OFFHAND, snapshot.offhandItem());
+               living.setItemSlot(EquipmentSlot.OFFHAND, snapshot.offhandItem());
             }
-         } else if (!isEntityDetached(event.getEntity().getId())) {
+         } else if (!isEntityDetached(living.getId())) {
             resetHumanoidVisibility(humanoidModel);
          }
       }
    }
 
-   @SubscribeEvent
-   public static void onClientTick(TickEvent.ClientTickEvent event) {
-      if (event.phase == Phase.END) {
-         Minecraft minecraft = Minecraft.getInstance();
-         if (minecraft.level == null) {
-            DETACHED_STATES.clear();
-            VISIBILITY_SNAPSHOTS.clear();
-            ANIMAL_PART_SNAPSHOTS.clear();
-         } else if (!minecraft.isPaused()) {
+   public static void onClientTick() {
+      Minecraft minecraft = Minecraft.getInstance();
+      if (minecraft.level == null) {
+         DETACHED_STATES.clear();
+         VISIBILITY_SNAPSHOTS.clear();
+         ANIMAL_PART_SNAPSHOTS.clear();
+      } else if (!minecraft.isPaused()) {
             Iterator<Map.Entry<Integer, DetachedState>> iterator = DETACHED_STATES.entrySet().iterator();
 
             while(iterator.hasNext()) {
@@ -342,12 +331,10 @@ public final class EventHandlerClient {
                }
             }
 
-         }
       }
    }
 
-   @SubscribeEvent
-   public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+   public static void onLogout() {
       DETACHED_STATES.clear();
       VISIBILITY_SNAPSHOTS.clear();
       ANIMAL_PART_SNAPSHOTS.clear();
@@ -367,7 +354,7 @@ public final class EventHandlerClient {
       if ((Boolean)Config.CLIENT.blood.get() && canBleed(living)) {
          Minecraft minecraft = Minecraft.getInstance();
          if (minecraft.level != null) {
-            ParticleOptions particleType = (Boolean)Config.CLIENT.greenBlood.get() && !(living instanceof Player) ? (ParticleOptions)ModParticles.GREEN_BLOOD.get() : (ParticleOptions)ModParticles.RED_BLOOD.get();
+            ParticleOptions particleType = (Boolean)Config.CLIENT.greenBlood.get() && !(living instanceof Player) ? (ParticleOptions)ModParticles.GREEN_BLOOD : (ParticleOptions)ModParticles.RED_BLOOD;
 
             for(int i = 0; i < amount; ++i) {
                Vec3 bloodMotion = createBloodMotion(living);
@@ -473,7 +460,7 @@ public final class EventHandlerClient {
       }
    }
 
-   private static void applyQuadrupedDetachedParts(RenderLivingEvent.Pre<?, ?> event, DetachedState state, LivingEntity living, QuadrupedModel<?> model) {
+   private static void applyQuadrupedDetachedParts(PoseStack poseStack, float partialTick, DetachedState state, LivingEntity living, QuadrupedModel<?> model) {
       List<PartVisibility> snapshot = new ArrayList();
       if ((state.mask & Limb.HEAD.bit()) != 0) {
          hideQuadrupedPart(snapshot, model, living, QUADRUPED_HEAD);
@@ -496,7 +483,7 @@ public final class EventHandlerClient {
       }
 
       if ((state.mask & Limb.LEFT_LEG.bit()) != 0 && (state.mask & Limb.RIGHT_LEG.bit()) != 0) {
-         event.getPoseStack().translate((double)0.0F, (double)(-state.collapseDrop(event.getPartialTick())), (double)0.0F);
+         poseStack.translate((double)0.0F, (double)(-state.collapseDrop(partialTick)), (double)0.0F);
       }
 
       if (!snapshot.isEmpty()) {
@@ -504,7 +491,7 @@ public final class EventHandlerClient {
       }
    }
 
-   private static void applyChickenDetachedParts(RenderLivingEvent.Pre<?, ?> event, DetachedState state, LivingEntity living, ChickenModel<?> model) {
+   private static void applyChickenDetachedParts(PoseStack poseStack, float partialTick, DetachedState state, LivingEntity living, ChickenModel<?> model) {
       List<PartVisibility> snapshot = new ArrayList();
       if ((state.mask & Limb.HEAD.bit()) != 0) {
          hideChickenPart(snapshot, model, CHICKEN_HEAD);
@@ -529,7 +516,7 @@ public final class EventHandlerClient {
       }
 
       if ((state.mask & Limb.LEFT_LEG.bit()) != 0 && (state.mask & Limb.RIGHT_LEG.bit()) != 0) {
-         event.getPoseStack().translate((double)0.0F, (double)(-state.collapseDrop(event.getPartialTick())), (double)0.0F);
+         poseStack.translate((double)0.0F, (double)(-state.collapseDrop(partialTick)), (double)0.0F);
       }
 
       if (!snapshot.isEmpty()) {
@@ -655,8 +642,10 @@ public final class EventHandlerClient {
 
    private static Field resolveField(Class<?> owner, String name) {
       try {
-         return ObfuscationReflectionHelper.findField(owner, name);
-      } catch (ObfuscationReflectionHelper.UnableToFindFieldException var3) {
+         Field field = owner.getDeclaredField(name);
+         field.setAccessible(true);
+         return field;
+      } catch (NoSuchFieldException var3) {
          if (owner == LivingEntityRenderer.class) {
             for(Field field : owner.getDeclaredFields()) {
                if (List.class.isAssignableFrom(field.getType())) {

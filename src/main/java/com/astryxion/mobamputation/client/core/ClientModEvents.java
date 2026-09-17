@@ -8,6 +8,9 @@ import com.astryxion.mobamputation.common.init.ModEntities;
 import com.astryxion.mobamputation.common.init.ModParticles;
 import java.lang.reflect.Field;
 import java.util.List;
+import net.fabricmc.fabric.api.client.particle.v1.ParticleFactoryRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.ZombieVillagerModel;
 import net.minecraft.client.renderer.entity.EntityRenderer;
@@ -17,23 +20,9 @@ import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.entity.layers.VillagerProfessionLayer;
-import net.minecraft.core.particles.ParticleType;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.monster.ZombieVillager;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.EntityRenderersEvent;
-import net.minecraftforge.client.event.RegisterParticleProvidersEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
-import net.minecraftforge.fml.common.Mod.EventBusSubscriber.Bus;
-import net.minecraftforge.fml.util.ObfuscationReflectionHelper;
-import net.minecraftforge.registries.ForgeRegistries;
 
-@EventBusSubscriber(
-   modid = "mobamputation",
-   value = {Dist.CLIENT},
-   bus = Bus.MOD
-)
 public final class ClientModEvents {
    private static final Field INNER_ARMOR_MODEL_FIELD = resolveArmorModelField("innerModel");
    private static final Field OUTER_ARMOR_MODEL_FIELD = resolveArmorModelField("outerModel");
@@ -41,43 +30,28 @@ public final class ClientModEvents {
    private ClientModEvents() {
    }
 
-   @SubscribeEvent
-   public static void onRegisterParticleProviders(RegisterParticleProvidersEvent event) {
-      event.registerSpriteSet((ParticleType)ModParticles.RED_BLOOD.get(), (sprites) -> new BloodParticle.Provider(sprites, false));
-      event.registerSpriteSet((ParticleType)ModParticles.GREEN_BLOOD.get(), (sprites) -> new BloodParticle.Provider(sprites, true));
-   }
-
-   @SubscribeEvent
-   public static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
-      event.registerEntityRenderer((EntityType)ModEntities.GIB.get(), RenderGib::new);
-   }
-
-   @SubscribeEvent
-   public static void onAddLayers(EntityRenderersEvent.AddLayers event) {
-      EntityRendererProvider.Context context = event.getContext();
-
-      for(EntityType<?> entityType : ForgeRegistries.ENTITY_TYPES.getValues()) {
-         replaceHumanoidArmorLayer(livingRenderer(event, entityType), context);
-      }
-
-      for(String skin : event.getSkins()) {
-         replaceHumanoidArmorLayer(event.getSkin(skin), context);
-      }
-
-      replaceZombieVillagerProfessionLayer(event, EntityType.ZOMBIE_VILLAGER);
+   public static void register() {
+      ParticleFactoryRegistry.getInstance().register(ModParticles.RED_BLOOD, (sprites) -> new BloodParticle.Provider(sprites, false));
+      ParticleFactoryRegistry.getInstance().register(ModParticles.GREEN_BLOOD, (sprites) -> new BloodParticle.Provider(sprites, true));
+      EntityRendererRegistry.register(ModEntities.GIB, RenderGib::new);
+      LivingEntityFeatureRendererRegistrationCallback.EVENT.register((entityType, renderer, helper, context) -> {
+         replaceHumanoidArmorLayer(livingRenderer(renderer), context);
+         if (entityType == EntityType.ZOMBIE_VILLAGER) {
+            replaceZombieVillagerProfessionLayer(renderer, context);
+         }
+      });
    }
 
    @SuppressWarnings({"rawtypes", "unchecked"})
-   private static LivingEntityRenderer<?, ?> livingRenderer(EntityRenderersEvent.AddLayers event, EntityType<?> entityType) {
+   private static LivingEntityRenderer<?, ?> livingRenderer(EntityRenderer<?> renderer) {
       try {
-         return event.getRenderer((EntityType)entityType);
+         return (LivingEntityRenderer<?, ?>)renderer;
       } catch (ClassCastException var3) {
          return null;
       }
    }
 
-   private static void replaceZombieVillagerProfessionLayer(EntityRenderersEvent.AddLayers event, EntityType<? extends ZombieVillager> entityType) {
-      EntityRenderer<? extends ZombieVillager> renderer = event.getRenderer(entityType);
+   private static void replaceZombieVillagerProfessionLayer(EntityRenderer<?> renderer, EntityRendererProvider.Context context) {
       if (!(renderer instanceof LivingEntityRenderer<?, ?> livingRenderer)) {
          return;
       }
@@ -89,7 +63,7 @@ public final class ClientModEvents {
 
       for(int i = 0; i < layers.size(); ++i) {
          if (layers.get(i) instanceof VillagerProfessionLayer<?, ?>) {
-            layers.set(i, new MobAmputationZombieVillagerProfessionLayer((RenderLayerParent<ZombieVillager, ZombieVillagerModel<ZombieVillager>>)renderer, event.getContext().getResourceManager()));
+            layers.set(i, new MobAmputationZombieVillagerProfessionLayer((RenderLayerParent<ZombieVillager, ZombieVillagerModel<ZombieVillager>>)renderer, context.getResourceManager()));
             return;
          }
       }
@@ -129,8 +103,10 @@ public final class ClientModEvents {
 
    private static Field resolveArmorModelField(String name) {
       try {
-         return ObfuscationReflectionHelper.findField(HumanoidArmorLayer.class, name);
-      } catch (ObfuscationReflectionHelper.UnableToFindFieldException var5) {
+         Field field = HumanoidArmorLayer.class.getDeclaredField(name);
+         field.setAccessible(true);
+         return field;
+      } catch (NoSuchFieldException var5) {
          for(Field field : HumanoidArmorLayer.class.getDeclaredFields()) {
             if (HumanoidModel.class.isAssignableFrom(field.getType()) && field.getName().toLowerCase().contains(name.toLowerCase().replace("Model", ""))) {
                field.setAccessible(true);
@@ -174,8 +150,10 @@ public final class ClientModEvents {
 
    private static Field resolveRendererLayersField() {
       try {
-         return ObfuscationReflectionHelper.findField(LivingEntityRenderer.class, "layers");
-      } catch (ObfuscationReflectionHelper.UnableToFindFieldException var4) {
+         Field field = LivingEntityRenderer.class.getDeclaredField("layers");
+         field.setAccessible(true);
+         return field;
+      } catch (NoSuchFieldException var4) {
          for(Field field : LivingEntityRenderer.class.getDeclaredFields()) {
             if (List.class.isAssignableFrom(field.getType())) {
                field.setAccessible(true);

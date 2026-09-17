@@ -14,14 +14,14 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.OptionalInt;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.fml.loading.FMLPaths;
-import net.minecraftforge.registries.ForgeRegistries;
 import org.slf4j.Logger;
 
 public final class AmputationRuleConfig {
@@ -172,7 +172,7 @@ public final class AmputationRuleConfig {
    }
 
    static {
-      CONFIG_PATH = FMLPaths.CONFIGDIR.get().resolve("mobamputation").resolve("amputation_rules.json");
+      CONFIG_PATH = FabricLoader.getInstance().getConfigDir().resolve("mobamputation").resolve("amputation_rules.json");
       rules = AmputationRuleConfig.RulesFile.defaults();
    }
 
@@ -187,17 +187,12 @@ public final class AmputationRuleConfig {
             return "whitelist".equalsIgnoreCase(value) ? WHITELIST : BLACKLIST;
          }
       }
-
-      // $FF: synthetic method
-      private static Mode[] $values() {
-         return new Mode[]{WHITELIST, BLACKLIST};
-      }
    }
 
    private static record CompiledRule(ResourceLocation itemId, TagKey<Item> itemTag, int chancePercent) {
       private boolean matches(ItemStack stack) {
          if (this.itemId != null) {
-            return this.itemId.equals(ForgeRegistries.ITEMS.getKey(stack.getItem()));
+            return this.itemId.equals(BuiltInRegistries.ITEM.getKey(stack.getItem()));
          } else {
             return this.itemTag != null && stack.is(this.itemTag);
          }
