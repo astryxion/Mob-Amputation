@@ -14,7 +14,7 @@ public final class ModParticles {
    }
 
    public static void register() {
-      Registry.register(BuiltInRegistries.PARTICLE_TYPE, new ResourceLocation("mobamputation", "red_blood"), RED_BLOOD);
-      Registry.register(BuiltInRegistries.PARTICLE_TYPE, new ResourceLocation("mobamputation", "green_blood"), GREEN_BLOOD);
+      Registry.register(BuiltInRegistries.PARTICLE_TYPE, ResourceLocation.fromNamespaceAndPath("mobamputation", "red_blood"), RED_BLOOD);
+      Registry.register(BuiltInRegistries.PARTICLE_TYPE, ResourceLocation.fromNamespaceAndPath("mobamputation", "green_blood"), GREEN_BLOOD);
    }
 }

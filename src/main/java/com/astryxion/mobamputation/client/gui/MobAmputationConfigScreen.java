@@ -100,7 +100,7 @@ public class MobAmputationConfigScreen extends Screen {
    }
 
    public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-      this.renderBackground(guiGraphics);
+      this.renderBackground(guiGraphics, mouseX, mouseY, partialTick);
       guiGraphics.drawCenteredString(this.font, this.title, this.width / 2, 20, 16777215);
       guiGraphics.drawString(this.font, AMPUTATED_PART_LIFETIME_LABEL, this.lifetimeLabelX, this.lifetimeLabelY, 16777215, false);
       guiGraphics.drawString(this.font, DELAYED_DEATH_AFTER_DECAPITATION_LABEL, this.delayedDeathLabelX, this.delayedDeathLabelY, 16777215, false);

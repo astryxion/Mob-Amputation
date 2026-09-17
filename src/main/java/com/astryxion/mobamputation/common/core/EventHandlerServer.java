@@ -5,7 +5,6 @@ import java.util.Iterator;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
-import java.util.UUID;
 import com.astryxion.mobamputation.common.Limb;
 import com.astryxion.mobamputation.common.entity.GibEntity;
 import com.astryxion.mobamputation.common.network.MobAmputationNetwork;
@@ -14,6 +13,7 @@ import com.astryxion.mobamputation.common.util.GibHelper;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.EntityTrackingEvents;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.damagesource.DamageSource;
@@ -41,7 +41,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 public final class EventHandlerServer {
-   private static final UUID LEG_SPEED_MODIFIER_ID = UUID.fromString("37950609-8f5e-4d73-9dca-8ea690aa0ee4");
+   private static final ResourceLocation LEG_SPEED_MODIFIER_ID = ResourceLocation.fromNamespaceAndPath("mobamputation", "37950609-8f5e-4d73-9dca-8ea690aa0ee4");
    private static final Map<LivingEntity, Integer> DETACHED_LIMBS = new IdentityHashMap();
    private static final Map<LivingEntity, Integer> HEADLESS_TIME = new IdentityHashMap();
 
@@ -369,7 +369,7 @@ public final class EventHandlerServer {
             }
 
             if (penalty != (double)0.0F) {
-               movementSpeed.addTransientModifier(new AttributeModifier(LEG_SPEED_MODIFIER_ID, "mobamputation_leg_penalty", penalty, Operation.MULTIPLY_TOTAL));
+               movementSpeed.addTransientModifier(new AttributeModifier(LEG_SPEED_MODIFIER_ID, penalty, Operation.ADD_MULTIPLIED_TOTAL));
             }
 
          }

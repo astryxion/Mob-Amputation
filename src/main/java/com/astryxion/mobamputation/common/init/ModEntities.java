@@ -15,6 +15,6 @@ public final class ModEntities {
    }
 
    public static void register() {
-      Registry.register(BuiltInRegistries.ENTITY_TYPE, new ResourceLocation("mobamputation", "gib"), GIB);
+      Registry.register(BuiltInRegistries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath("mobamputation", "gib"), GIB);
    }
 }

@@ -12,6 +12,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
+import net.minecraft.server.level.ServerEntity;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -83,17 +84,17 @@ public class GibEntity extends Entity {
       this.refreshDimensions();
    }
 
-   protected void defineSynchedData() {
-      this.entityData.define(DATA_LIMB, Limb.HEAD.ordinal());
-      this.entityData.define(DATA_APPEARANCE, GibEntity.Appearance.ZOMBIE.ordinal());
-      this.entityData.define(DATA_OWNER, Optional.empty());
-      this.entityData.define(DATA_BLEEDS, false);
-      this.entityData.define(DATA_HEAD_ITEM, ItemStack.EMPTY);
-      this.entityData.define(DATA_ARM_ITEM, ItemStack.EMPTY);
-      this.entityData.define(DATA_SOURCE_NAME_KEY, "entity.minecraft.zombie");
-      this.entityData.define(DATA_VILLAGER_TYPE, -1);
-      this.entityData.define(DATA_VILLAGER_PROFESSION, -1);
-      this.entityData.define(DATA_VILLAGER_LEVEL, 1);
+   protected void defineSynchedData(SynchedEntityData.Builder builder) {
+      builder.define(DATA_LIMB, Limb.HEAD.ordinal());
+      builder.define(DATA_APPEARANCE, GibEntity.Appearance.ZOMBIE.ordinal());
+      builder.define(DATA_OWNER, Optional.empty());
+      builder.define(DATA_BLEEDS, false);
+      builder.define(DATA_HEAD_ITEM, ItemStack.EMPTY);
+      builder.define(DATA_ARM_ITEM, ItemStack.EMPTY);
+      builder.define(DATA_SOURCE_NAME_KEY, "entity.minecraft.zombie");
+      builder.define(DATA_VILLAGER_TYPE, -1);
+      builder.define(DATA_VILLAGER_PROFESSION, -1);
+      builder.define(DATA_VILLAGER_LEVEL, 1);
    }
 
    public void tick() {
@@ -182,8 +183,8 @@ public class GibEntity extends Entity {
       this.entityData.set(DATA_LIMB, tag.getInt("Limb"));
       this.entityData.set(DATA_APPEARANCE, tag.getInt("Appearance"));
       this.entityData.set(DATA_BLEEDS, tag.getBoolean("Bleeds"));
-      this.entityData.set(DATA_HEAD_ITEM, tag.contains("HeadItem") ? ItemStack.of(tag.getCompound("HeadItem")) : ItemStack.EMPTY);
-      this.entityData.set(DATA_ARM_ITEM, tag.contains("ArmItem") ? ItemStack.of(tag.getCompound("ArmItem")) : ItemStack.EMPTY);
+      this.entityData.set(DATA_HEAD_ITEM, tag.contains("HeadItem") ? ItemStack.parseOptional(this.registryAccess(), tag.getCompound("HeadItem")) : ItemStack.EMPTY);
+      this.entityData.set(DATA_ARM_ITEM, tag.contains("ArmItem") ? ItemStack.parseOptional(this.registryAccess(), tag.getCompound("ArmItem")) : ItemStack.EMPTY);
       this.entityData.set(DATA_SOURCE_NAME_KEY, tag.contains("SourceNameKey") ? tag.getString("SourceNameKey") : this.appearance().defaultEntityTranslationKey());
       this.entityData.set(DATA_VILLAGER_TYPE, tag.contains("VillagerType") ? tag.getInt("VillagerType") : -1);
       this.entityData.set(DATA_VILLAGER_PROFESSION, tag.contains("VillagerProfession") ? tag.getInt("VillagerProfession") : -1);
@@ -203,11 +204,11 @@ public class GibEntity extends Entity {
       tag.putInt("Appearance", (Integer)this.entityData.get(DATA_APPEARANCE));
       tag.putBoolean("Bleeds", (Boolean)this.entityData.get(DATA_BLEEDS));
       if (!this.headItem().isEmpty()) {
-         tag.put("HeadItem", this.headItem().save(new CompoundTag()));
+         tag.put("HeadItem", this.headItem().save(this.registryAccess(), new CompoundTag()));
       }
 
       if (!this.armItem().isEmpty()) {
-         tag.put("ArmItem", this.armItem().save(new CompoundTag()));
+         tag.put("ArmItem", this.armItem().save(this.registryAccess(), new CompoundTag()));
       }
 
       tag.putString("SourceNameKey", this.sourceNameKey());
@@ -223,8 +224,8 @@ public class GibEntity extends Entity {
       tag.putInt("GroundTime", this.groundTime);
    }
 
-   public Packet<ClientGamePacketListener> getAddEntityPacket() {
-      return new ClientboundAddEntityPacket(this);
+   public Packet<ClientGamePacketListener> getAddEntityPacket(ServerEntity serverEntity) {
+      return new ClientboundAddEntityPacket(this, serverEntity);
    }
 
    public Limb limb() {

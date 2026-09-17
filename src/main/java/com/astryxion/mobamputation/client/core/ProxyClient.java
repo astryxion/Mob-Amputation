@@ -19,8 +19,7 @@ public final class ProxyClient implements ClientModInitializer {
    }
 
    public static void init() {
-      ClientPlayNetworking.registerGlobalReceiver(MobAmputationNetwork.CHANNEL, (client, handler, buffer, responseSender) -> {
-         PacketDetachLimb packet = PacketDetachLimb.decode(buffer);
+      ClientPlayNetworking.registerGlobalReceiver(PacketDetachLimb.TYPE, (packet, context) -> {
          PacketDetachLimb.handle(packet);
       });
    }
