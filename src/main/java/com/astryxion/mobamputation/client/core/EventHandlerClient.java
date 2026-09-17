@@ -1,6 +1,7 @@
 package com.astryxion.mobamputation.client.core;
 
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.lang.reflect.Field;
 import java.util.HashMap;
@@ -15,15 +16,16 @@ import com.astryxion.mobamputation.common.entity.GibEntity;
 import com.astryxion.mobamputation.common.init.ModParticles;
 import com.astryxion.mobamputation.common.util.GibHelper;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.model.ChickenModel;
+import net.minecraft.client.model.animal.chicken.ChickenModel;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.QuadrupedModel;
-import net.minecraft.client.model.SheepFurModel;
-import net.minecraft.client.model.VillagerHeadModel;
+import net.minecraft.client.model.animal.sheep.SheepFurModel;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
-import net.minecraft.client.renderer.entity.layers.SheepFurLayer;
+import net.minecraft.client.renderer.entity.layers.SheepWoolLayer;
+import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
@@ -35,36 +37,31 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.animal.Sheep;
+import net.minecraft.world.entity.animal.sheep.Sheep;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import com.mojang.blaze3d.vertex.PoseStack;
 import net.neoforged.api.distmarker.Dist;
-import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
-import net.neoforged.neoforge.client.event.RenderLivingEvent;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.fml.common.EventBusSubscriber.Bus;
-import net.neoforged.fml.util.ObfuscationReflectionHelper;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 
-@EventBusSubscriber(
-   modid = "mobamputation",
-   value = {Dist.CLIENT},
-   bus = Bus.GAME
-)
+@EventBusSubscriber(modid = "mobamputation", value = Dist.CLIENT)
 public final class EventHandlerClient {
    private static final float DOUBLE_LEG_AMPUTATION_BODY_DROP = 0.84375F;
    private static final float DOUBLE_LEG_AMPUTATION_DROP_GRAVITY = 0.04F;
    private static final Map<Integer, DetachedState> DETACHED_STATES = new HashMap();
    private static final Map<Integer, VisibilitySnapshot> VISIBILITY_SNAPSHOTS = new HashMap();
    private static final Map<Integer, List<PartVisibility>> ANIMAL_PART_SNAPSHOTS = new HashMap();
-   private static final Field[] QUADRUPED_PART_FIELDS = resolveOrderedModelPartFields(QuadrupedModel.class);
-   private static final Field[] CHICKEN_PART_FIELDS = resolveOrderedModelPartFields(ChickenModel.class);
-   private static final Field SHEEP_FUR_LAYER_MODEL_FIELD = resolveFirstFieldOfType(SheepFurLayer.class, SheepFurModel.class);
-   private static final Field RENDERER_LAYERS_FIELD = resolveField(LivingEntityRenderer.class, "layers");
+   private static final IdentityHashMap<LivingEntityRenderState, Integer> RENDER_STATE_ENTITY_IDS = new IdentityHashMap<>();
+   private static Field[] quadrupedPartFields;
+   private static Field[] chickenPartFields;
+   private static Field sheepFurLayerModelField;
+   private static Field rendererLayersField;
    private static final int QUADRUPED_HEAD = 0;
    private static final int QUADRUPED_RIGHT_HIND_LEG = 2;
    private static final int QUADRUPED_LEFT_HIND_LEG = 3;
@@ -77,13 +74,192 @@ public final class EventHandlerClient {
    private static final int CHICKEN_LEFT_WING = 5;
    private static final int CHICKEN_BEAK = 6;
    private static final int CHICKEN_RED_THING = 7;
+   private static int currentRenderEntityId = Integer.MIN_VALUE;
 
    private EventHandlerClient() {
+   }
+
+   @SubscribeEvent
+   public static void onClientTickPreEvent(ClientTickEvent.Pre event) {
+      RENDER_STATE_ENTITY_IDS.clear();
+   }
+
+   @SubscribeEvent
+   public static void onClientTickEvent(ClientTickEvent.Post event) {
+      onClientTick();
+   }
+
+   public static void rememberRenderStateEntity(LivingEntityRenderState state, int entityId) {
+      RENDER_STATE_ENTITY_IDS.put(state, entityId);
+   }
+
+   public static void applyDetachedVisibilityAfterSetupAnim(EntityModel<?> model, LivingEntityRenderState renderState) {
+      Integer entityId = RENDER_STATE_ENTITY_IDS.get(renderState);
+      if (entityId == null) {
+         return;
+      }
+
+      DetachedState state = DETACHED_STATES.get(entityId);
+      if (model instanceof HumanoidModel<?> humanoidModel) {
+         resetHumanoidVisibility(humanoidModel);
+         if (state != null && state.mask != 0) {
+            hideHumanoidDetachedParts(humanoidModel, state);
+         }
+      } else if (model instanceof QuadrupedModel<?> quadrupedModel) {
+         resetQuadrupedVisibility(quadrupedModel);
+         LivingEntity living = livingFromId(entityId);
+         if (living instanceof Sheep) {
+            QuadrupedModel<?> furModel = sheepFurModel(living);
+            if (furModel != null) {
+               resetQuadrupedVisibility(furModel);
+            }
+         }
+
+         if (state != null && state.mask != 0) {
+            hideQuadrupedDetachedParts(quadrupedModel, state, living);
+         }
+      } else if (model instanceof ChickenModel chickenModel) {
+         resetChickenVisibility(chickenModel);
+         if (state != null && state.mask != 0) {
+            hideChickenDetachedParts(chickenModel, state);
+         }
+      }
+   }
+
+   private static LivingEntity livingFromId(int entityId) {
+      Minecraft minecraft = Minecraft.getInstance();
+      if (minecraft.level == null) {
+         return null;
+      } else {
+         Entity entity = minecraft.level.getEntity(entityId);
+         return entity instanceof LivingEntity living ? living : null;
+      }
+   }
+
+   private static void hideHumanoidDetachedParts(HumanoidModel<?> humanoidModel, DetachedState state) {
+      if ((state.mask & Limb.HEAD.bit()) != 0) {
+         humanoidModel.head.visible = false;
+         humanoidModel.hat.visible = false;
+      }
+
+      if ((state.mask & Limb.LEFT_ARM.bit()) != 0) {
+         humanoidModel.leftArm.visible = false;
+      }
+
+      if ((state.mask & Limb.RIGHT_ARM.bit()) != 0) {
+         humanoidModel.rightArm.visible = false;
+      }
+
+      if ((state.mask & Limb.LEFT_LEG.bit()) != 0) {
+         humanoidModel.leftLeg.visible = false;
+      }
+
+      if ((state.mask & Limb.RIGHT_LEG.bit()) != 0) {
+         humanoidModel.rightLeg.visible = false;
+      }
+   }
+
+   private static void hideQuadrupedDetachedParts(QuadrupedModel<?> model, DetachedState state, LivingEntity living) {
+      if ((state.mask & Limb.HEAD.bit()) != 0) {
+         setQuadrupedPartVisible(model, living, QUADRUPED_HEAD, false);
+      }
+
+      if ((state.mask & Limb.LEFT_ARM.bit()) != 0) {
+         setQuadrupedPartVisible(model, living, QUADRUPED_LEFT_FRONT_LEG, false);
+      }
+
+      if ((state.mask & Limb.RIGHT_ARM.bit()) != 0) {
+         setQuadrupedPartVisible(model, living, QUADRUPED_RIGHT_FRONT_LEG, false);
+      }
+
+      if ((state.mask & Limb.LEFT_LEG.bit()) != 0) {
+         setQuadrupedPartVisible(model, living, QUADRUPED_LEFT_HIND_LEG, false);
+      }
+
+      if ((state.mask & Limb.RIGHT_LEG.bit()) != 0) {
+         setQuadrupedPartVisible(model, living, QUADRUPED_RIGHT_HIND_LEG, false);
+      }
+   }
+
+   private static void hideChickenDetachedParts(ChickenModel model, DetachedState state) {
+      if ((state.mask & Limb.HEAD.bit()) != 0) {
+         setChickenPartVisible(model, CHICKEN_HEAD, false);
+         setChickenPartVisible(model, CHICKEN_BEAK, false);
+         setChickenPartVisible(model, CHICKEN_RED_THING, false);
+      }
+
+      if ((state.mask & Limb.LEFT_ARM.bit()) != 0) {
+         setChickenPartVisible(model, CHICKEN_LEFT_WING, false);
+      }
+
+      if ((state.mask & Limb.RIGHT_ARM.bit()) != 0) {
+         setChickenPartVisible(model, CHICKEN_RIGHT_WING, false);
+      }
+
+      if ((state.mask & Limb.LEFT_LEG.bit()) != 0) {
+         setChickenPartVisible(model, CHICKEN_LEFT_LEG, false);
+      }
+
+      if ((state.mask & Limb.RIGHT_LEG.bit()) != 0) {
+         setChickenPartVisible(model, CHICKEN_RIGHT_LEG, false);
+      }
+   }
+
+   private static void resetQuadrupedVisibility(QuadrupedModel<?> model) {
+      setQuadrupedPartVisible(model, null, QUADRUPED_HEAD, true);
+      setQuadrupedPartVisible(model, null, QUADRUPED_RIGHT_HIND_LEG, true);
+      setQuadrupedPartVisible(model, null, QUADRUPED_LEFT_HIND_LEG, true);
+      setQuadrupedPartVisible(model, null, QUADRUPED_RIGHT_FRONT_LEG, true);
+      setQuadrupedPartVisible(model, null, QUADRUPED_LEFT_FRONT_LEG, true);
+   }
+
+   private static void resetChickenVisibility(ChickenModel model) {
+      setChickenPartVisible(model, CHICKEN_HEAD, true);
+      setChickenPartVisible(model, CHICKEN_RIGHT_LEG, true);
+      setChickenPartVisible(model, CHICKEN_LEFT_LEG, true);
+      setChickenPartVisible(model, CHICKEN_RIGHT_WING, true);
+      setChickenPartVisible(model, CHICKEN_LEFT_WING, true);
+      setChickenPartVisible(model, CHICKEN_BEAK, true);
+      setChickenPartVisible(model, CHICKEN_RED_THING, true);
+   }
+
+   private static void setQuadrupedPartVisible(QuadrupedModel<?> model, LivingEntity living, int partIndex, boolean visible) {
+      ModelPart part = quadrupedPart(model, partIndex);
+      if (part != null) {
+         part.visible = visible;
+      }
+
+      if (living instanceof Sheep) {
+         QuadrupedModel<?> furModel = sheepFurModel(living);
+         if (furModel != null) {
+            ModelPart furPart = quadrupedPart(furModel, partIndex);
+            if (furPart != null) {
+               furPart.visible = visible;
+            }
+         }
+      }
+   }
+
+   private static void setChickenPartVisible(ChickenModel model, int partIndex, boolean visible) {
+      ModelPart part = chickenPart(model, partIndex);
+      if (part != null) {
+         part.visible = visible;
+      }
+   }
+
+
+   @SubscribeEvent
+   public static void onLogoutEvent(ClientPlayerNetworkEvent.LoggingOut event) {
+      onLogout();
    }
 
    public static boolean isHeadDetached(int entityId) {
       DetachedState state = (DetachedState)DETACHED_STATES.get(entityId);
       return state != null && (state.mask & Limb.HEAD.bit()) != 0;
+   }
+
+   public static int currentRenderEntityId() {
+      return currentRenderEntityId;
    }
 
    public static void applyDetachedArmorVisibility(HumanoidModel<?> model, int entityId) {
@@ -147,16 +323,15 @@ public final class EventHandlerClient {
       }
    }
 
-   @SubscribeEvent
-   public static void onRenderLivingPre(RenderLivingEvent.Pre<?, ?> event) {
-      DetachedState state = (DetachedState)DETACHED_STATES.get(event.getEntity().getId());
+   public static void onRenderLivingPre(LivingEntityRenderer<?, ?, ?> renderer, LivingEntity living, PoseStack poseStack, float partialTick, LivingEntityRenderState renderState) {
+      currentRenderEntityId = living.getId();
+      DetachedState state = (DetachedState)DETACHED_STATES.get(living.getId());
       if (state != null && state.mask != 0) {
-         LivingEntity living = event.getEntity();
-         EntityModel<?> model = event.getRenderer().getModel();
+         EntityModel<?> model = renderer.getModel();
          if (model instanceof QuadrupedModel<?> quadrupedModel) {
-            applyQuadrupedDetachedParts(event, state, living, quadrupedModel);
-         } else if (model instanceof ChickenModel<?> chickenModel) {
-            applyChickenDetachedParts(event, state, living, chickenModel);
+            applyQuadrupedDetachedParts(poseStack, partialTick, state, living, quadrupedModel);
+         } else if (model instanceof ChickenModel chickenModel) {
+            applyChickenDetachedParts(poseStack, partialTick, state, living, chickenModel);
          } else if (model instanceof HumanoidModel) {
                HumanoidModel<?> humanoidModel = (HumanoidModel)model;
                boolean var30 = humanoidModel.head.visible;
@@ -184,12 +359,8 @@ public final class EventHandlerClient {
                float leftArmZ = humanoidModel.leftArm.z;
                float rightArmZ = humanoidModel.rightArm.z;
                if ((state.mask & Limb.HEAD.bit()) != 0) {
-                  if (humanoidModel instanceof VillagerHeadModel villagerHeadModel) {
-                     villagerHeadModel.hatVisible(false);
-                  } else {
-                     humanoidModel.head.visible = false;
-                     humanoidModel.hat.visible = false;
-                  }
+                  humanoidModel.head.visible = false;
+                  humanoidModel.hat.visible = false;
 
                   ItemStack headItem = living.getItemBySlot(EquipmentSlot.HEAD);
                   if (!headItem.isEmpty()) {
@@ -248,25 +419,26 @@ public final class EventHandlerClient {
                }
 
                if ((state.mask & Limb.LEFT_LEG.bit()) != 0 && (state.mask & Limb.RIGHT_LEG.bit()) != 0) {
-                  event.getPoseStack().translate((double)0.0F, (double)(-state.collapseDrop(event.getPartialTick())), (double)0.0F);
+                  poseStack.translate((double)0.0F, (double)(-state.collapseDrop(partialTick)), (double)0.0F);
                }
 
                VisibilitySnapshot snapshot = new VisibilitySnapshot(var30, hatVisible, leftArmVisible, rightArmVisible, leftLegVisible, rightLegVisible, hiddenHeadItem, headItemHidden, hiddenMainHandItem, mainHandItemHidden, hiddenOffhandItem, offhandItemHidden, bodyXRot, leftArmXRot, rightArmXRot, headY, bodyY, leftArmY, rightArmY, headXRot, headZ, bodyZ, leftArmZ, rightArmZ);
                VISIBILITY_SNAPSHOTS.put(living.getId(), snapshot);
+               applyDetachedRenderStateItems(renderState, state, living);
          }
       }
    }
 
-   @SubscribeEvent
-   public static void onRenderLivingPost(RenderLivingEvent.Post<?, ?> event) {
-      List<PartVisibility> animalSnapshot = (List)ANIMAL_PART_SNAPSHOTS.remove(event.getEntity().getId());
+   public static void onRenderLivingPost(LivingEntityRenderer<?, ?, ?> renderer, LivingEntity living) {
+      currentRenderEntityId = Integer.MIN_VALUE;
+      List<PartVisibility> animalSnapshot = (List)ANIMAL_PART_SNAPSHOTS.remove(living.getId());
       if (animalSnapshot != null) {
          restorePartVisibility(animalSnapshot);
       }
 
-      EntityModel var2 = event.getRenderer().getModel();
+      EntityModel var2 = renderer.getModel();
       if (var2 instanceof HumanoidModel<?> humanoidModel) {
-         VisibilitySnapshot snapshot = (VisibilitySnapshot)VISIBILITY_SNAPSHOTS.remove(event.getEntity().getId());
+         VisibilitySnapshot snapshot = (VisibilitySnapshot)VISIBILITY_SNAPSHOTS.remove(living.getId());
          if (snapshot != null) {
             humanoidModel.head.visible = snapshot.headVisible();
             humanoidModel.hat.visible = snapshot.hatVisible();
@@ -287,30 +459,30 @@ public final class EventHandlerClient {
             humanoidModel.leftArm.z = snapshot.leftArmZ();
             humanoidModel.rightArm.z = snapshot.rightArmZ();
             if (snapshot.headItemHidden()) {
-               event.getEntity().setItemSlot(EquipmentSlot.HEAD, snapshot.headItem());
+               living.setItemSlot(EquipmentSlot.HEAD, snapshot.headItem());
             }
 
             if (snapshot.mainHandItemHidden()) {
-               event.getEntity().setItemSlot(EquipmentSlot.MAINHAND, snapshot.mainHandItem());
+               living.setItemSlot(EquipmentSlot.MAINHAND, snapshot.mainHandItem());
             }
 
             if (snapshot.offhandItemHidden()) {
-               event.getEntity().setItemSlot(EquipmentSlot.OFFHAND, snapshot.offhandItem());
+               living.setItemSlot(EquipmentSlot.OFFHAND, snapshot.offhandItem());
             }
-         } else if (!isEntityDetached(event.getEntity().getId())) {
+         } else if (!isEntityDetached(living.getId())) {
             resetHumanoidVisibility(humanoidModel);
          }
       }
    }
 
-   @SubscribeEvent
-   public static void onClientTick(ClientTickEvent.Post event) {
-         Minecraft minecraft = Minecraft.getInstance();
-         if (minecraft.level == null) {
-            DETACHED_STATES.clear();
-            VISIBILITY_SNAPSHOTS.clear();
-            ANIMAL_PART_SNAPSHOTS.clear();
-         } else if (!minecraft.isPaused()) {
+   public static void onClientTick() {
+      Minecraft minecraft = Minecraft.getInstance();
+      if (minecraft.level == null) {
+         DETACHED_STATES.clear();
+         VISIBILITY_SNAPSHOTS.clear();
+         ANIMAL_PART_SNAPSHOTS.clear();
+         RENDER_STATE_ENTITY_IDS.clear();
+      } else if (!minecraft.isPaused()) {
             Iterator<Map.Entry<Integer, DetachedState>> iterator = DETACHED_STATES.entrySet().iterator();
 
             while(iterator.hasNext()) {
@@ -340,14 +512,36 @@ public final class EventHandlerClient {
                }
             }
 
-         }
+      }
    }
 
-   @SubscribeEvent
-   public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+   public static void onLogout() {
       DETACHED_STATES.clear();
       VISIBILITY_SNAPSHOTS.clear();
       ANIMAL_PART_SNAPSHOTS.clear();
+      RENDER_STATE_ENTITY_IDS.clear();
+      currentRenderEntityId = Integer.MIN_VALUE;
+   }
+
+   private static void applyDetachedRenderStateItems(LivingEntityRenderState renderState, DetachedState state, LivingEntity living) {
+      if (renderState instanceof HumanoidRenderState humanoidRenderState) {
+         if ((state.mask & Limb.HEAD.bit()) != 0) {
+            renderState.headItem.clear();
+            humanoidRenderState.headEquipment = ItemStack.EMPTY;
+         }
+
+         if ((state.mask & Limb.LEFT_ARM.bit()) != 0) {
+            humanoidRenderState.leftHandItemState.clear();
+            humanoidRenderState.leftHandItemStack = ItemStack.EMPTY;
+         }
+
+         if ((state.mask & Limb.RIGHT_ARM.bit()) != 0) {
+            humanoidRenderState.rightHandItemState.clear();
+            humanoidRenderState.rightHandItemStack = ItemStack.EMPTY;
+         }
+      } else if ((state.mask & Limb.HEAD.bit()) != 0) {
+         renderState.headItem.clear();
+      }
    }
 
    private static EquipmentSlot armEquipmentSlot(LivingEntity living, Limb limb) {
@@ -470,7 +664,7 @@ public final class EventHandlerClient {
       }
    }
 
-   private static void applyQuadrupedDetachedParts(RenderLivingEvent.Pre<?, ?> event, DetachedState state, LivingEntity living, QuadrupedModel<?> model) {
+   private static void applyQuadrupedDetachedParts(PoseStack poseStack, float partialTick, DetachedState state, LivingEntity living, QuadrupedModel<?> model) {
       List<PartVisibility> snapshot = new ArrayList();
       if ((state.mask & Limb.HEAD.bit()) != 0) {
          hideQuadrupedPart(snapshot, model, living, QUADRUPED_HEAD);
@@ -493,7 +687,7 @@ public final class EventHandlerClient {
       }
 
       if ((state.mask & Limb.LEFT_LEG.bit()) != 0 && (state.mask & Limb.RIGHT_LEG.bit()) != 0) {
-         event.getPoseStack().translate((double)0.0F, (double)(-state.collapseDrop(event.getPartialTick())), (double)0.0F);
+         poseStack.translate((double)0.0F, (double)(-state.collapseDrop(partialTick)), (double)0.0F);
       }
 
       if (!snapshot.isEmpty()) {
@@ -501,7 +695,7 @@ public final class EventHandlerClient {
       }
    }
 
-   private static void applyChickenDetachedParts(RenderLivingEvent.Pre<?, ?> event, DetachedState state, LivingEntity living, ChickenModel<?> model) {
+   private static void applyChickenDetachedParts(PoseStack poseStack, float partialTick, DetachedState state, LivingEntity living, ChickenModel model) {
       List<PartVisibility> snapshot = new ArrayList();
       if ((state.mask & Limb.HEAD.bit()) != 0) {
          hideChickenPart(snapshot, model, CHICKEN_HEAD);
@@ -526,7 +720,7 @@ public final class EventHandlerClient {
       }
 
       if ((state.mask & Limb.LEFT_LEG.bit()) != 0 && (state.mask & Limb.RIGHT_LEG.bit()) != 0) {
-         event.getPoseStack().translate((double)0.0F, (double)(-state.collapseDrop(event.getPartialTick())), (double)0.0F);
+         poseStack.translate((double)0.0F, (double)(-state.collapseDrop(partialTick)), (double)0.0F);
       }
 
       if (!snapshot.isEmpty()) {
@@ -545,7 +739,7 @@ public final class EventHandlerClient {
 
    }
 
-   private static void hideChickenPart(List<PartVisibility> snapshot, ChickenModel<?> model, int partIndex) {
+   private static void hideChickenPart(List<PartVisibility> snapshot, ChickenModel model, int partIndex) {
       hidePart(snapshot, chickenPart(model, partIndex));
    }
 
@@ -564,12 +758,59 @@ public final class EventHandlerClient {
 
    }
 
-   private static ModelPart quadrupedPart(QuadrupedModel<?> model, int partIndex) {
-      return modelPart(QUADRUPED_PART_FIELDS, model, partIndex);
+   private static Field[] quadrupedPartFields() {
+      if (quadrupedPartFields == null) {
+         quadrupedPartFields = resolveOrderedModelPartFields(QuadrupedModel.class);
+      }
+
+      return quadrupedPartFields;
    }
 
-   private static ModelPart chickenPart(ChickenModel<?> model, int partIndex) {
-      return modelPart(CHICKEN_PART_FIELDS, model, partIndex);
+   private static Field[] chickenPartFields() {
+      if (chickenPartFields == null) {
+         chickenPartFields = resolveOrderedModelPartFields(ChickenModel.class);
+      }
+
+      return chickenPartFields;
+   }
+
+   private static Field sheepFurLayerModelField() {
+      if (sheepFurLayerModelField == null) {
+         sheepFurLayerModelField = resolveFirstFieldOfType(SheepWoolLayer.class, SheepFurModel.class);
+      }
+
+      return sheepFurLayerModelField;
+   }
+
+   private static Field rendererLayersField() {
+      if (rendererLayersField == null) {
+         rendererLayersField = resolveField(LivingEntityRenderer.class, "layers");
+      }
+
+      return rendererLayersField;
+   }
+
+   private static ModelPart quadrupedPart(QuadrupedModel<?> model, int partIndex) {
+      return modelPart(quadrupedPartFields(), model, partIndex);
+   }
+
+   private static ModelPart chickenPart(ChickenModel model, int partIndex) {
+      ModelPart root = model.root();
+      ModelPart namedPart = switch (partIndex) {
+         case CHICKEN_HEAD -> childOrNull(root, "head");
+         case CHICKEN_RIGHT_LEG -> childOrNull(root, "right_leg");
+         case CHICKEN_LEFT_LEG -> childOrNull(root, "left_leg");
+         case CHICKEN_RIGHT_WING -> childOrNull(root, "right_wing");
+         case CHICKEN_LEFT_WING -> childOrNull(root, "left_wing");
+         case CHICKEN_BEAK -> childOrNull(childOrNull(root, "head"), "beak");
+         case CHICKEN_RED_THING -> childOrNull(childOrNull(root, "head"), "red_thing");
+         default -> null;
+      };
+      return namedPart != null ? namedPart : modelPart(chickenPartFields(), model, partIndex);
+   }
+
+   private static ModelPart childOrNull(ModelPart parent, String name) {
+      return parent != null && parent.hasChild(name) ? parent.getChild(name) : null;
    }
 
    private static ModelPart modelPart(Field[] fields, Object model, int partIndex) {
@@ -584,22 +825,65 @@ public final class EventHandlerClient {
       if (!(living instanceof Sheep)) {
          return null;
       } else {
-         EntityRenderer<?> renderer = Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(living);
-         if (RENDERER_LAYERS_FIELD == null) {
+         EntityRenderer<?, ?> renderer = Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(living);
+         Field layersField = rendererLayersField();
+         if (layersField == null) {
             return null;
          } else {
             try {
-               List<?> layers = (List)RENDERER_LAYERS_FIELD.get(renderer);
+               List<?> layers = (List)layersField.get(renderer);
 
                for(Object layer : layers) {
-                  if (layer instanceof SheepFurLayer && SHEEP_FUR_LAYER_MODEL_FIELD != null) {
-                     try {
-                        Object furModel = SHEEP_FUR_LAYER_MODEL_FIELD.get(layer);
-                        if (furModel instanceof QuadrupedModel<?> quadrupedFurModel) {
-                           return quadrupedFurModel;
+                  if (layer instanceof SheepWoolLayer) {
+                     Field furField = sheepFurLayerModelField();
+                     if (furField != null) {
+                        try {
+                           Object furModel = furField.get(layer);
+                           if (furModel instanceof QuadrupedModel<?> quadrupedFurModel) {
+                              return quadrupedFurModel;
+                           }
+                        } catch (IllegalAccessException ignored) {
+                           return null;
                         }
-                     } catch (IllegalAccessException ignored) {
-                        return null;
+                     }
+
+                     QuadrupedModel<?> matchedFurModel = null;
+
+                     for(Field field : SheepWoolLayer.class.getDeclaredFields()) {
+                        if (net.minecraft.client.model.EntityModel.class.isAssignableFrom(field.getType())) {
+                           field.setAccessible(true);
+                           boolean babyField = field.getName().toLowerCase().contains("baby");
+                           if (living.isBaby() != babyField) {
+                              continue;
+                           }
+
+                           try {
+                              Object furModel = field.get(layer);
+                              if (furModel instanceof QuadrupedModel<?> quadrupedFurModel) {
+                                 return quadrupedFurModel;
+                              }
+                           } catch (IllegalAccessException ignored) {
+                           }
+                        }
+                     }
+
+                     for(Field field : SheepWoolLayer.class.getDeclaredFields()) {
+                        if (net.minecraft.client.model.EntityModel.class.isAssignableFrom(field.getType())) {
+                           field.setAccessible(true);
+
+                           try {
+                              Object furModel = field.get(layer);
+                              if (furModel instanceof QuadrupedModel<?> quadrupedFurModel) {
+                                 matchedFurModel = quadrupedFurModel;
+                                 break;
+                              }
+                           } catch (IllegalAccessException ignored) {
+                           }
+                        }
+                     }
+
+                     if (matchedFurModel != null) {
+                        return matchedFurModel;
                      }
                   }
                }
@@ -637,12 +921,8 @@ public final class EventHandlerClient {
    }
 
    private static void resetHumanoidVisibility(HumanoidModel<?> humanoidModel) {
-      if (humanoidModel instanceof VillagerHeadModel villagerHeadModel) {
-         villagerHeadModel.hatVisible(true);
-      } else {
-         humanoidModel.head.visible = true;
-         humanoidModel.hat.visible = true;
-      }
+      humanoidModel.head.visible = true;
+      humanoidModel.hat.visible = true;
 
       humanoidModel.leftArm.visible = true;
       humanoidModel.rightArm.visible = true;
@@ -652,8 +932,10 @@ public final class EventHandlerClient {
 
    private static Field resolveField(Class<?> owner, String name) {
       try {
-         return ObfuscationReflectionHelper.findField(owner, name);
-      } catch (ObfuscationReflectionHelper.UnableToFindFieldException var3) {
+         Field field = owner.getDeclaredField(name);
+         field.setAccessible(true);
+         return field;
+      } catch (NoSuchFieldException var3) {
          if (owner == LivingEntityRenderer.class) {
             for(Field field : owner.getDeclaredFields()) {
                if (List.class.isAssignableFrom(field.getType())) {

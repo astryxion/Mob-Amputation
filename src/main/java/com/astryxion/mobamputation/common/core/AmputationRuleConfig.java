@@ -15,7 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.OptionalInt;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.Item;
@@ -194,7 +194,7 @@ public final class AmputationRuleConfig {
       }
    }
 
-   private static record CompiledRule(ResourceLocation itemId, TagKey<Item> itemTag, int chancePercent) {
+   private static record CompiledRule(Identifier itemId, TagKey<Item> itemTag, int chancePercent) {
       private boolean matches(ItemStack stack) {
          if (this.itemId != null) {
             return this.itemId.equals(BuiltInRegistries.ITEM.getKey(stack.getItem()));
@@ -237,7 +237,7 @@ public final class AmputationRuleConfig {
                if (entry != null) {
                   int chancePercent = Mth.clamp((int)Math.round(entry.chance * (double)100.0F), 0, 100);
                   if (entry.id != null && !entry.id.isBlank()) {
-                     ResourceLocation itemId = ResourceLocation.tryParse(entry.id.trim());
+                     Identifier itemId = Identifier.tryParse(entry.id.trim());
                      if (itemId != null) {
                         compiled.add(new CompiledRule(itemId, (TagKey)null, chancePercent));
                      } else {
@@ -245,9 +245,9 @@ public final class AmputationRuleConfig {
                      }
                   } else if (entry.tag != null && !entry.tag.isBlank()) {
                      String normalizedTag = entry.tag.startsWith("#") ? entry.tag.substring(1) : entry.tag;
-                     ResourceLocation tagId = ResourceLocation.tryParse(normalizedTag);
+                     Identifier tagId = Identifier.tryParse(normalizedTag);
                      if (tagId != null) {
-                        compiled.add(new CompiledRule((ResourceLocation)null, TagKey.create(Registries.ITEM, tagId), chancePercent));
+                        compiled.add(new CompiledRule((Identifier)null, TagKey.create(Registries.ITEM, tagId), chancePercent));
                      } else {
                         AmputationRuleConfig.LOGGER.warn("Ignoring invalid amputation rule item tag '{}'", entry.tag);
                      }

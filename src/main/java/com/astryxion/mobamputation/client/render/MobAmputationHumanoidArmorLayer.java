@@ -3,36 +3,86 @@ package com.astryxion.mobamputation.client.render;
 import com.astryxion.mobamputation.client.core.EventHandlerClient;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.HumanoidModel;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.ArmorModelSet;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
+import net.minecraft.client.renderer.entity.layers.EquipmentLayerRenderer;
 import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
-import net.minecraft.client.resources.model.ModelManager;
+import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.LivingEntity;
 
-public final class MobAmputationHumanoidArmorLayer<T extends LivingEntity, M extends HumanoidModel<T>, A extends HumanoidModel<T>> extends HumanoidArmorLayer<T, M, A> {
-   private T currentEntity;
+public final class MobAmputationHumanoidArmorLayer<S extends HumanoidRenderState, M extends HumanoidModel<S>, A extends HumanoidModel<S>> extends HumanoidArmorLayer<S, M, A> {
+   private final ArmorModelSet<A> modelSet;
+   private final ArmorModelSet<A> babyModelSet;
 
-   public MobAmputationHumanoidArmorLayer(RenderLayerParent<T, M> renderer, A innerModel, A outerModel, ModelManager modelManager) {
-      super(renderer, innerModel, outerModel, modelManager);
+   public MobAmputationHumanoidArmorLayer(RenderLayerParent<S, M> renderer, ArmorModelSet<A> modelSet, ArmorModelSet<A> babyModelSet, EquipmentLayerRenderer equipmentRenderer) {
+      super(renderer, modelSet, babyModelSet, equipmentRenderer);
+      this.modelSet = modelSet;
+      this.babyModelSet = babyModelSet;
    }
 
    @Override
-   public void render(PoseStack poseStack, MultiBufferSource buffer, int packedLight, T livingEntity, float limbSwing, float limbSwingAmount, float partialTicks, float ageInTicks, float netHeadYaw, float headPitch) {
-      this.currentEntity = livingEntity;
+   public void submit(PoseStack poseStack, SubmitNodeCollector submitNodeCollector, int packedLight, S state, float yRot, float xRot) {
+      VisibilityBackup adultBackup = snapshot(this.modelSet);
+      VisibilityBackup babyBackup = snapshot(this.babyModelSet);
+      applyDetachedVisibility(this.modelSet);
+      applyDetachedVisibility(this.babyModelSet);
 
       try {
-         super.render(poseStack, buffer, packedLight, livingEntity, limbSwing, limbSwingAmount, partialTicks, ageInTicks, netHeadYaw, headPitch);
+         super.submit(poseStack, submitNodeCollector, packedLight, state, yRot, xRot);
       } finally {
-         this.currentEntity = null;
+         adultBackup.restore(this.modelSet);
+         babyBackup.restore(this.babyModelSet);
       }
    }
 
-   @Override
-   protected void setPartVisibility(A model, EquipmentSlot slot) {
-      super.setPartVisibility(model, slot);
-      if (this.currentEntity != null) {
-         EventHandlerClient.applyDetachedArmorVisibility(model, this.currentEntity.getId());
+   private void applyDetachedVisibility(ArmorModelSet<A> models) {
+      int entityId = EventHandlerClient.currentRenderEntityId();
+      EventHandlerClient.applyDetachedArmorVisibility(models.get(EquipmentSlot.HEAD), entityId);
+      EventHandlerClient.applyDetachedArmorVisibility(models.get(EquipmentSlot.CHEST), entityId);
+      EventHandlerClient.applyDetachedArmorVisibility(models.get(EquipmentSlot.LEGS), entityId);
+      EventHandlerClient.applyDetachedArmorVisibility(models.get(EquipmentSlot.FEET), entityId);
+   }
+
+   private static <A extends HumanoidModel<?>> VisibilityBackup snapshot(ArmorModelSet<A> models) {
+      return new VisibilityBackup(
+         snapshotModel(models.get(EquipmentSlot.HEAD)),
+         snapshotModel(models.get(EquipmentSlot.CHEST)),
+         snapshotModel(models.get(EquipmentSlot.LEGS)),
+         snapshotModel(models.get(EquipmentSlot.FEET))
+      );
+   }
+
+   private static ModelVisibility snapshotModel(HumanoidModel<?> model) {
+      return new ModelVisibility(
+         model.head.visible,
+         model.hat.visible,
+         model.leftArm.visible,
+         model.rightArm.visible,
+         model.leftLeg.visible,
+         model.rightLeg.visible,
+         model.body.visible
+      );
+   }
+
+   private record ModelVisibility(boolean head, boolean hat, boolean leftArm, boolean rightArm, boolean leftLeg, boolean rightLeg, boolean body) {
+      private void restore(HumanoidModel<?> model) {
+         model.head.visible = this.head;
+         model.hat.visible = this.hat;
+         model.leftArm.visible = this.leftArm;
+         model.rightArm.visible = this.rightArm;
+         model.leftLeg.visible = this.leftLeg;
+         model.rightLeg.visible = this.rightLeg;
+         model.body.visible = this.body;
+      }
+   }
+
+   private record VisibilityBackup(ModelVisibility head, ModelVisibility chest, ModelVisibility legs, ModelVisibility feet) {
+      private <A extends HumanoidModel<?>> void restore(ArmorModelSet<A> models) {
+         this.head.restore(models.get(EquipmentSlot.HEAD));
+         this.chest.restore(models.get(EquipmentSlot.CHEST));
+         this.legs.restore(models.get(EquipmentSlot.LEGS));
+         this.feet.restore(models.get(EquipmentSlot.FEET));
       }
    }
 }

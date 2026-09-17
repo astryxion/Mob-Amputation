@@ -142,7 +142,7 @@ public class MobAmputationConfigScreen extends Screen {
    }
 
    private CycleButton<Boolean> createToggle(int x, int y, int width, int height, Component label, Component tooltip, boolean initialValue, Consumer<Boolean> consumer) {
-      CycleButton.Builder<Boolean> builder = CycleButton.builder(this::toggleValue).withValues(new Boolean[]{Boolean.TRUE, Boolean.FALSE}).withInitialValue(initialValue);
+      CycleButton.Builder<Boolean> builder = CycleButton.builder(this::toggleValue, initialValue).withValues(new Boolean[]{Boolean.TRUE, Boolean.FALSE});
       if (tooltip != null) {
          builder = builder.withTooltip((value) -> Tooltip.create(tooltip));
       }

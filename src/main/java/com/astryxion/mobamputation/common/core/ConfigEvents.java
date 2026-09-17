@@ -4,7 +4,6 @@ import com.astryxion.mobamputation.common.MobAmputation;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.fml.common.EventBusSubscriber.Bus;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.config.ModConfigEvent;
 
@@ -13,8 +12,7 @@ public final class ConfigEvents {
    }
 
    @EventBusSubscriber(
-      modid = MobAmputation.MOD_ID,
-      bus = Bus.MOD
+      modid = MobAmputation.MOD_ID
    )
    public static final class ModBus {
       private ModBus() {
@@ -44,8 +42,7 @@ public final class ConfigEvents {
    }
 
    @EventBusSubscriber(
-      modid = MobAmputation.MOD_ID,
-      bus = Bus.GAME
+      modid = MobAmputation.MOD_ID
    )
    public static final class ForgeBus {
       private static int tickCounter;

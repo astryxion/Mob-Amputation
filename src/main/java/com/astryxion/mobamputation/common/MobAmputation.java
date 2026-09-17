@@ -5,12 +5,11 @@ import com.astryxion.mobamputation.common.core.AmputationRuleConfig;
 import com.astryxion.mobamputation.common.core.Config;
 import com.astryxion.mobamputation.common.init.ModEntities;
 import com.astryxion.mobamputation.common.init.ModParticles;
-import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
-import net.neoforged.fml.loading.FMLEnvironment;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 
 @Mod("mobamputation")
 public class MobAmputation {
@@ -22,8 +21,6 @@ public class MobAmputation {
       modContainer.registerConfig(ModConfig.Type.COMMON, Config.COMMON_SPEC);
       modContainer.registerConfig(ModConfig.Type.CLIENT, Config.CLIENT_SPEC);
       AmputationRuleConfig.ensureLoaded();
-      if (FMLEnvironment.dist == Dist.CLIENT) {
-         ProxyClient.init(modContainer);
-      }
+      modEventBus.addListener((FMLClientSetupEvent event) -> ProxyClient.init(modContainer));
    }
 }

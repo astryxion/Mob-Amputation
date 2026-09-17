@@ -1,7 +1,6 @@
 package com.astryxion.mobamputation.client.render;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
@@ -10,66 +9,94 @@ import com.astryxion.mobamputation.common.entity.GibEntity;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.Model;
-import net.minecraft.client.model.ZombieVillagerModel;
 import net.minecraft.client.model.geom.ModelLayers;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.monster.zombie.ZombieVillagerModel;
 import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.client.renderer.ItemInHandRenderer;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.entity.ItemRenderer;
 import net.minecraft.client.renderer.entity.layers.CustomHeadLayer;
+import net.minecraft.client.renderer.entity.layers.EquipmentLayerRenderer;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
+import net.minecraft.client.renderer.entity.state.ZombieVillagerRenderState;
+import net.minecraft.client.renderer.item.ItemModelResolver;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.state.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.DefaultPlayerSkin;
+import net.minecraft.client.resources.model.EquipmentClientInfo;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.FastColor;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.monster.ZombieVillager;
-import net.minecraft.world.entity.npc.VillagerProfession;
+import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.tags.ItemTags;
-import net.minecraft.world.item.ArmorItem;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.ArmorItem.Type;
-import net.minecraft.world.item.component.DyedItemColor;
+import net.minecraft.world.item.equipment.Equippable;
 
-
-public class RenderGib extends EntityRenderer<GibEntity> {
+public class RenderGib extends EntityRenderer<GibEntity, RenderGib.GibRenderState> {
    private static final float HEAD_HELMET_Y_OFFSET = 0.75F;
-   private static final ResourceLocation ZOMBIE_TEXTURE = ResourceLocation.withDefaultNamespace("textures/entity/zombie/zombie.png");
-   private static final ResourceLocation HUSK_TEXTURE = ResourceLocation.withDefaultNamespace("textures/entity/zombie/husk.png");
-   private static final ResourceLocation DROWNED_TEXTURE = ResourceLocation.withDefaultNamespace("textures/entity/zombie/drowned.png");
-   private static final ResourceLocation ZOMBIE_VILLAGER_TEXTURE = ResourceLocation.withDefaultNamespace("textures/entity/zombie_villager/zombie_villager.png");
-   private static final ResourceLocation ZOMBIFIED_PIGLIN_TEXTURE = ResourceLocation.withDefaultNamespace("textures/entity/piglin/zombified_piglin.png");
-   private static final ResourceLocation SKELETON_TEXTURE = ResourceLocation.withDefaultNamespace("textures/entity/skeleton/skeleton.png");
-   private static final ResourceLocation STRAY_TEXTURE = ResourceLocation.withDefaultNamespace("textures/entity/skeleton/stray.png");
-   private static final ResourceLocation WITHER_SKELETON_TEXTURE = ResourceLocation.withDefaultNamespace("textures/entity/skeleton/wither_skeleton.png");
-   private static final ResourceLocation COW_TEXTURE = ResourceLocation.withDefaultNamespace("textures/entity/cow/cow.png");
-   private static final ResourceLocation PIG_TEXTURE = ResourceLocation.withDefaultNamespace("textures/entity/pig/pig.png");
-   private static final ResourceLocation SHEEP_TEXTURE = ResourceLocation.withDefaultNamespace("textures/entity/sheep/sheep.png");
-   private static final ResourceLocation CHICKEN_TEXTURE = ResourceLocation.withDefaultNamespace("textures/entity/chicken.png");
+   private static final Identifier ZOMBIE_TEXTURE = Identifier.withDefaultNamespace("textures/entity/zombie/zombie.png");
+   private static final Identifier HUSK_TEXTURE = Identifier.withDefaultNamespace("textures/entity/zombie/husk.png");
+   private static final Identifier DROWNED_TEXTURE = Identifier.withDefaultNamespace("textures/entity/zombie/drowned.png");
+   private static final Identifier ZOMBIE_VILLAGER_TEXTURE = Identifier.withDefaultNamespace("textures/entity/zombie_villager/zombie_villager.png");
+   private static final Identifier ZOMBIFIED_PIGLIN_TEXTURE = Identifier.withDefaultNamespace("textures/entity/piglin/zombified_piglin.png");
+   private static final Identifier SKELETON_TEXTURE = Identifier.withDefaultNamespace("textures/entity/skeleton/skeleton.png");
+   private static final Identifier STRAY_TEXTURE = Identifier.withDefaultNamespace("textures/entity/skeleton/stray.png");
+   private static final Identifier WITHER_SKELETON_TEXTURE = Identifier.withDefaultNamespace("textures/entity/skeleton/wither_skeleton.png");
+   private static final Identifier COW_TEXTURE = Identifier.withDefaultNamespace("textures/entity/cow/cow.png");
+   private static final Identifier PIG_TEXTURE = Identifier.withDefaultNamespace("textures/entity/pig/pig.png");
+   private static final Identifier SHEEP_TEXTURE = Identifier.withDefaultNamespace("textures/entity/sheep/sheep.png");
+   private static final Identifier CHICKEN_TEXTURE = Identifier.withDefaultNamespace("textures/entity/chicken.png");
    private final ModelGib model = new ModelGib();
-   private final ItemInHandRenderer itemInHandRenderer;
-   private final HumanoidModel<LivingEntity> armorModel;
-   private final ZombieVillagerModel<ZombieVillager> zombieVillagerOverlayModel;
+   private final ItemModelResolver itemModelResolver;
+   private final EquipmentLayerRenderer equipmentRenderer;
+   private final HumanoidModel<HumanoidRenderState> armorModel;
+   private final ZombieVillagerModel<ZombieVillagerRenderState> zombieVillagerOverlayModel;
+   private final HumanoidRenderState armorRenderState = new HumanoidRenderState();
+   private final ZombieVillagerRenderState villagerOverlayState = new ZombieVillagerRenderState();
+   private final ItemStackRenderState itemRenderState = new ItemStackRenderState();
 
    public RenderGib(EntityRendererProvider.Context context) {
       super(context);
       this.shadowRadius = 0.0F;
-      this.itemInHandRenderer = context.getItemInHandRenderer();
-      this.armorModel = new HumanoidModel(context.bakeLayer(ModelLayers.PLAYER_OUTER_ARMOR));
-      this.zombieVillagerOverlayModel = new ZombieVillagerModel(context.bakeLayer(ModelLayers.ZOMBIE_VILLAGER));
+      this.itemModelResolver = context.getItemModelResolver();
+      this.equipmentRenderer = context.getEquipmentRenderer();
+      this.armorModel = new HumanoidModel<>(context.bakeLayer(ModelLayers.PLAYER_ARMOR.get(EquipmentSlot.HEAD)));
+      this.zombieVillagerOverlayModel = new ZombieVillagerModel<>(context.bakeLayer(ModelLayers.ZOMBIE_VILLAGER));
    }
 
-   public void render(GibEntity gib, float entityYaw, float partialTick, PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
-      float alpha = gib.alpha(partialTick);
+   public GibRenderState createRenderState() {
+      return new GibRenderState();
+   }
+
+   public void extractRenderState(GibEntity gib, GibRenderState state, float partialTick) {
+      super.extractRenderState(gib, state, partialTick);
+      state.gib = gib;
+      state.partialTick = partialTick;
+   }
+
+   public boolean affectedByCulling(GibEntity entity) {
+      return false;
+   }
+
+   public void submit(GibRenderState state, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
+      GibEntity gib = state.gib;
+      if (gib == null) {
+         super.submit(state, poseStack, collector, camera);
+         return;
+      }
+
+      float alpha = gib.alpha(state.partialTick);
       if (!(alpha <= 0.0F)) {
          poseStack.pushPose();
          poseStack.translate((double)0.0F, verticalOffset(gib), (double)0.0F);
@@ -80,31 +107,37 @@ public class RenderGib extends EntityRenderer<GibEntity> {
          if (this.isZombieVillagerHead(gib)) {
             poseStack.pushPose();
             this.model.translateToHead(gib, poseStack);
-            this.renderZombieVillagerHeadModel(gib, poseStack, buffer, packedLight, alpha);
+            this.renderZombieVillagerHeadModel(gib, poseStack, collector, state.lightCoords, alpha);
             poseStack.popPose();
          } else {
-            VertexConsumer consumer = buffer.getBuffer(this.renderType(gib, alpha));
-            this.model.renderGib(gib, poseStack, consumer, packedLight, alpha);
+            RenderType renderType = this.renderType(gib, alpha);
+            int color = ARGB.color((int)(alpha * 255.0F), 255, 255, 255);
+            collector.submitCustomGeometry(poseStack, renderType, (pose, vertexConsumer) -> {
+               PoseStack modelPose = new PoseStack();
+               modelPose.last().pose().set(pose.pose());
+               modelPose.last().normal().set(pose.normal());
+               this.model.renderGib(gib, modelPose, vertexConsumer, state.lightCoords, alpha);
+            });
          }
 
-         this.renderHeadItem(gib, poseStack, buffer, packedLight, alpha);
-         this.renderArmItem(gib, poseStack, buffer, packedLight);
+         this.renderHeadItem(gib, poseStack, collector, state.lightCoords, alpha);
+         this.renderArmItem(gib, poseStack, collector, state.lightCoords);
          poseStack.popPose();
-         super.render(gib, entityYaw, partialTick, poseStack, buffer, packedLight);
+         super.submit(state, poseStack, collector, camera);
       }
    }
 
    private RenderType renderType(GibEntity gib, float alpha) {
-      ResourceLocation texture = this.getTextureLocation(gib);
-      return alpha >= 1.0F ? RenderType.entityCutoutNoCull(texture) : RenderType.entityTranslucent(texture);
+      Identifier texture = this.getTextureLocation(gib);
+      return alpha >= 1.0F ? RenderTypes.entityCutout(texture) : RenderTypes.entityTranslucent(texture);
    }
 
    private boolean isZombieVillagerHead(GibEntity gib) {
       return gib.limb() == Limb.HEAD && gib.appearance() == GibEntity.Appearance.ZOMBIE_VILLAGER;
    }
 
-   public ResourceLocation getTextureLocation(GibEntity gib) {
-      ResourceLocation var10000;
+   public Identifier getTextureLocation(GibEntity gib) {
+      Identifier var10000;
       switch (gib.appearance()) {
          case HUSK -> var10000 = HUSK_TEXTURE;
          case DROWNED -> var10000 = DROWNED_TEXTURE;
@@ -125,57 +158,62 @@ public class RenderGib extends EntityRenderer<GibEntity> {
       return var10000;
    }
 
-   private ResourceLocation resolvePlayerTexture(GibEntity gib) {
+   private Identifier resolvePlayerTexture(GibEntity gib) {
       if (gib.ownerUuid().isPresent()) {
          Player var3 = gib.level().getPlayerByUUID((UUID)gib.ownerUuid().get());
          if (var3 instanceof AbstractClientPlayer) {
             AbstractClientPlayer player = (AbstractClientPlayer)var3;
-            return player.getSkin().texture();
+            return player.getSkin().body().texturePath();
          }
       }
 
       UUID uuid = (UUID)gib.ownerUuid().orElse(UUID.nameUUIDFromBytes("mobamputation".getBytes(StandardCharsets.UTF_8)));
-      return DefaultPlayerSkin.get(uuid).texture();
+      return DefaultPlayerSkin.get(uuid).body().texturePath();
    }
 
-   private void renderZombieVillagerHeadModel(GibEntity gib, PoseStack poseStack, MultiBufferSource buffer, int packedLight, float alpha) {
-      this.zombieVillagerOverlayModel.setAllVisible(false);
-      this.zombieVillagerOverlayModel.hatVisible(true);
-      this.renderVillagerOverlay(poseStack, buffer, packedLight, alpha, ZOMBIE_VILLAGER_TEXTURE);
+   private void renderZombieVillagerHeadModel(GibEntity gib, PoseStack poseStack, SubmitNodeCollector collector, int packedLight, float alpha) {
+      for(ModelPart part : this.zombieVillagerOverlayModel.allParts()) {
+         part.visible = false;
+      }
+
+      this.zombieVillagerOverlayModel.head.visible = true;
+      this.zombieVillagerOverlayModel.hat.visible = true;
+      this.renderVillagerOverlay(poseStack, collector, packedLight, alpha, ZOMBIE_VILLAGER_TEXTURE);
       if (gib.villagerTypeId() >= 0) {
-         ResourceLocation typeTexture = ResourceLocation.withDefaultNamespace("textures/entity/zombie_villager/type/" + BuiltInRegistries.VILLAGER_TYPE.getKey(BuiltInRegistries.VILLAGER_TYPE.byId(gib.villagerTypeId())).getPath() + ".png");
-         this.renderVillagerOverlay(poseStack, buffer, packedLight, alpha, typeTexture);
+         Identifier typeTexture = Identifier.withDefaultNamespace("textures/entity/zombie_villager/type/" + BuiltInRegistries.VILLAGER_TYPE.getKey(BuiltInRegistries.VILLAGER_TYPE.byId(gib.villagerTypeId())).getPath() + ".png");
+         this.renderVillagerOverlay(poseStack, collector, packedLight, alpha, typeTexture);
          VillagerProfession profession = BuiltInRegistries.VILLAGER_PROFESSION.byId(gib.villagerProfessionId());
-         if (profession != null && profession != VillagerProfession.NONE) {
-            ResourceLocation professionTexture = ResourceLocation.withDefaultNamespace("textures/entity/zombie_villager/profession/" + BuiltInRegistries.VILLAGER_PROFESSION.getKey(profession).getPath() + ".png");
-            this.renderVillagerOverlay(poseStack, buffer, packedLight, alpha, professionTexture);
-            if (profession != VillagerProfession.NITWIT) {
-               ResourceLocation levelTexture = this.villagerLevelTexture(gib.villagerLevel());
+         if (profession != null && !BuiltInRegistries.VILLAGER_PROFESSION.wrapAsHolder(profession).is(VillagerProfession.NONE)) {
+            Identifier professionTexture = Identifier.withDefaultNamespace("textures/entity/zombie_villager/profession/" + BuiltInRegistries.VILLAGER_PROFESSION.getKey(profession).getPath() + ".png");
+            this.renderVillagerOverlay(poseStack, collector, packedLight, alpha, professionTexture);
+            if (!BuiltInRegistries.VILLAGER_PROFESSION.wrapAsHolder(profession).is(VillagerProfession.NITWIT)) {
+               Identifier levelTexture = this.villagerLevelTexture(gib.villagerLevel());
                if (levelTexture != null) {
-                  this.renderVillagerOverlay(poseStack, buffer, packedLight, alpha, levelTexture);
+                  this.renderVillagerOverlay(poseStack, collector, packedLight, alpha, levelTexture);
                }
             }
          }
       }
    }
 
-   private void renderVillagerOverlay(PoseStack poseStack, MultiBufferSource buffer, int packedLight, float alpha, ResourceLocation texture) {
-      VertexConsumer overlayConsumer = buffer.getBuffer(alpha >= 1.0F ? RenderType.entityCutoutNoCull(texture) : RenderType.entityTranslucent(texture));
-      this.zombieVillagerOverlayModel.renderToBuffer(poseStack, overlayConsumer, packedLight, OverlayTexture.NO_OVERLAY, FastColor.ARGB32.color((int)(alpha * 255.0F), 255, 255, 255));
+   private void renderVillagerOverlay(PoseStack poseStack, SubmitNodeCollector collector, int packedLight, float alpha, Identifier texture) {
+      RenderType renderType = alpha >= 1.0F ? RenderTypes.entityCutout(texture) : RenderTypes.entityTranslucent(texture);
+      int color = ARGB.color((int)(alpha * 255.0F), 255, 255, 255);
+      collector.submitModel(this.zombieVillagerOverlayModel, this.villagerOverlayState, poseStack, renderType, packedLight, OverlayTexture.NO_OVERLAY, color, null);
    }
 
-   private ResourceLocation villagerLevelTexture(int level) {
-      ResourceLocation levelName = switch (Mth.clamp(level, 1, 5)) {
-         case 1 -> ResourceLocation.withDefaultNamespace("stone");
-         case 2 -> ResourceLocation.withDefaultNamespace("iron");
-         case 3 -> ResourceLocation.withDefaultNamespace("gold");
-         case 4 -> ResourceLocation.withDefaultNamespace("emerald");
-         default -> ResourceLocation.withDefaultNamespace("diamond");
+   private Identifier villagerLevelTexture(int level) {
+      Identifier levelName = switch (Mth.clamp(level, 1, 5)) {
+         case 1 -> Identifier.withDefaultNamespace("stone");
+         case 2 -> Identifier.withDefaultNamespace("iron");
+         case 3 -> Identifier.withDefaultNamespace("gold");
+         case 4 -> Identifier.withDefaultNamespace("emerald");
+         default -> Identifier.withDefaultNamespace("diamond");
       };
-      return ResourceLocation.withDefaultNamespace("textures/entity/zombie_villager/profession_level/" + levelName.getPath() + ".png");
+      return Identifier.withDefaultNamespace("textures/entity/zombie_villager/profession_level/" + levelName.getPath() + ".png");
    }
 
-   private void renderHeadItem(GibEntity gib, PoseStack poseStack, MultiBufferSource buffer, int packedLight, float alpha) {
+   private void renderHeadItem(GibEntity gib, PoseStack poseStack, SubmitNodeCollector collector, int packedLight, float alpha) {
       if (gib.limb() == Limb.HEAD) {
          ItemStack headItem = gib.headItem();
          if (!headItem.isEmpty()) {
@@ -183,24 +221,20 @@ public class RenderGib extends EntityRenderer<GibEntity> {
             if (renderEntity != null) {
                poseStack.pushPose();
                this.model.translateToHead(gib, poseStack);
-               Item var9 = headItem.getItem();
-               if (var9 instanceof ArmorItem) {
-                  ArmorItem armorItem = (ArmorItem)var9;
-                  if (armorItem.getType() == Type.HELMET && this.renderArmorHelmet(renderEntity, headItem, armorItem, poseStack, buffer, packedLight, alpha)) {
-                     poseStack.popPose();
-                     return;
-                  }
+               if (this.renderArmorHelmet(renderEntity, headItem, poseStack, collector, packedLight, alpha)) {
+                  poseStack.popPose();
+                  return;
                }
 
-               CustomHeadLayer.translateToHead(poseStack, false);
-               this.itemInHandRenderer.renderItem(renderEntity, headItem, ItemDisplayContext.HEAD, false, poseStack, buffer, packedLight);
+               CustomHeadLayer.translateToHead(poseStack, CustomHeadLayer.Transforms.DEFAULT);
+               this.submitItem(renderEntity, headItem, ItemDisplayContext.HEAD, poseStack, collector, packedLight);
                poseStack.popPose();
             }
          }
       }
    }
 
-   private void renderArmItem(GibEntity gib, PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
+   private void renderArmItem(GibEntity gib, PoseStack poseStack, SubmitNodeCollector collector, int packedLight) {
       if (gib.limb().isArm()) {
          ItemStack armItem = gib.armItem();
          if (!armItem.isEmpty()) {
@@ -212,48 +246,41 @@ public class RenderGib extends EntityRenderer<GibEntity> {
                poseStack.translate(leftHand ? 0.1 : -0.1, 0.62, (double)0.0F);
                poseStack.mulPose(Axis.XP.rotationDegrees(-90.0F));
                poseStack.mulPose(Axis.ZP.rotationDegrees(leftHand ? 180.0F : 0.0F));
-               this.itemInHandRenderer.renderItem(renderEntity, armItem, leftHand ? ItemDisplayContext.THIRD_PERSON_LEFT_HAND : ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, leftHand, poseStack, buffer, packedLight);
+               this.submitItem(renderEntity, armItem, leftHand ? ItemDisplayContext.THIRD_PERSON_LEFT_HAND : ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, poseStack, collector, packedLight);
                poseStack.popPose();
             }
          }
       }
    }
 
-   private boolean renderArmorHelmet(LivingEntity renderEntity, ItemStack headItem, ArmorItem armorItem, PoseStack poseStack, MultiBufferSource buffer, int packedLight, float alpha) {
+   private boolean renderArmorHelmet(LivingEntity renderEntity, ItemStack headItem, PoseStack poseStack, SubmitNodeCollector collector, int packedLight, float alpha) {
+      Equippable equippable = headItem.get(DataComponents.EQUIPPABLE);
+      if (equippable == null || equippable.slot() != EquipmentSlot.HEAD || equippable.assetId().isEmpty()) {
+         return false;
+      }
+
       Model armorModel = this.armorModel;
       if (armorModel instanceof HumanoidModel<?> humanoidModel) {
          setHeadOnlyVisible(humanoidModel);
          poseStack.translate(0.0F, 0.75F, 0.0F);
-         Item var12 = headItem.getItem();
-         if (headItem.is(ItemTags.DYEABLE)) {
-            int color = DyedItemColor.getOrDefault(headItem, -6265536);
-            float red = (float)(color >> 16 & 255) / 255.0F;
-            float green = (float)(color >> 8 & 255) / 255.0F;
-            float blue = (float)(color & 255) / 255.0F;
-            this.renderArmorModel(renderEntity, headItem, armorItem, humanoidModel, poseStack, buffer, packedLight, red, green, blue, alpha, (String)null);
-            this.renderArmorModel(renderEntity, headItem, armorItem, humanoidModel, poseStack, buffer, packedLight, 1.0F, 1.0F, 1.0F, alpha, "overlay");
-            return true;
-         } else {
-            this.renderArmorModel(renderEntity, headItem, armorItem, humanoidModel, poseStack, buffer, packedLight, 1.0F, 1.0F, 1.0F, alpha, (String)null);
-            return true;
-         }
+         this.equipmentRenderer.renderLayers(EquipmentClientInfo.LayerType.HUMANOID, equippable.assetId().orElseThrow(), this.armorModel, this.armorRenderState, headItem, poseStack, collector, packedLight, 0);
+         return true;
       } else {
          return false;
       }
    }
 
-   private void renderArmorModel(LivingEntity renderEntity, ItemStack headItem, ArmorItem armorItem, HumanoidModel<?> armorModel, PoseStack poseStack, MultiBufferSource buffer, int packedLight, float red, float green, float blue, float alpha, String type) {
-      String var10000 = armorItem.getMaterial().unwrapKey().map((key) -> key.location().getPath()).orElse("iron");
-      String texturePath = "textures/models/armor/" + var10000 + "_layer_1" + (type == null ? "" : "_" + type) + ".png";
-      ResourceLocation texture = ResourceLocation.tryParse(texturePath);
-      if (texture != null) {
-         VertexConsumer consumer = ItemRenderer.getArmorFoilBuffer(buffer, RenderType.entityTranslucent(texture), headItem.hasFoil());
-         armorModel.renderToBuffer(poseStack, consumer, packedLight, OverlayTexture.NO_OVERLAY, FastColor.ARGB32.color((int)(alpha * 255.0F), (int)(red * 255.0F), (int)(green * 255.0F), (int)(blue * 255.0F)));
-      }
+   private void submitItem(LivingEntity renderEntity, ItemStack item, ItemDisplayContext displayContext, PoseStack poseStack, SubmitNodeCollector collector, int packedLight) {
+      this.itemRenderState.clear();
+      this.itemModelResolver.updateForLiving(this.itemRenderState, item, displayContext, renderEntity);
+      this.itemRenderState.submit(poseStack, collector, packedLight, OverlayTexture.NO_OVERLAY, 0);
    }
 
    private static void setHeadOnlyVisible(HumanoidModel<?> armorModel) {
-      armorModel.setAllVisible(false);
+      for(ModelPart part : armorModel.allParts()) {
+         part.visible = false;
+      }
+
       armorModel.head.visible = true;
       armorModel.hat.visible = true;
    }
@@ -301,5 +328,10 @@ public class RenderGib extends EntityRenderer<GibEntity> {
       } else {
          return GibEntity.isSkeletonAppearance(gib.appearance()) ? (double)0.0625F : (double)0.125F;
       }
+   }
+
+   public static class GibRenderState extends EntityRenderState {
+      public GibEntity gib;
+      public float partialTick;
    }
 }

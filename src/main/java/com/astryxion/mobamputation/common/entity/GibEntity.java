@@ -6,8 +6,8 @@ import com.astryxion.mobamputation.common.Limb;
 import com.astryxion.mobamputation.common.core.Config;
 import com.astryxion.mobamputation.common.init.ModEntities;
 import com.astryxion.mobamputation.common.util.GibHelper;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
@@ -16,24 +16,29 @@ import net.minecraft.server.level.ServerEntity;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
+import net.minecraft.world.entity.EntityReference;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.Pose;
-import net.minecraft.world.entity.npc.VillagerData;
-import net.minecraft.world.entity.npc.VillagerDataHolder;
+import net.minecraft.world.entity.npc.villager.VillagerData;
+import net.minecraft.world.entity.npc.villager.VillagerDataHolder;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 
 public class GibEntity extends Entity {
    private static final EntityDataAccessor<Integer> DATA_LIMB;
    private static final EntityDataAccessor<Integer> DATA_APPEARANCE;
-   private static final EntityDataAccessor<Optional<UUID>> DATA_OWNER;
+   private static final EntityDataAccessor<Optional<EntityReference<LivingEntity>>> DATA_OWNER;
    private static final EntityDataAccessor<Boolean> DATA_BLEEDS;
    private static final EntityDataAccessor<ItemStack> DATA_HEAD_ITEM;
    private static final EntityDataAccessor<ItemStack> DATA_ARM_ITEM;
@@ -47,25 +52,28 @@ public class GibEntity extends Entity {
 
    public GibEntity(EntityType<? extends GibEntity> type, Level level) {
       super(type, level);
-      this.noCulling = true;
       this.blocksBuilding = true;
       this.setNoGravity(false);
+   }
+
+   public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+      return false;
    }
 
    public GibEntity(Level level, LivingEntity owner, Limb limb) {
       this(ModEntities.GIB.get(), level);
       this.entityData.set(DATA_LIMB, limb.ordinal());
       this.entityData.set(DATA_APPEARANCE, GibHelper.appearanceFor(owner).ordinal());
-      this.entityData.set(DATA_OWNER, Optional.of(owner.getUUID()));
+      this.entityData.set(DATA_OWNER, Optional.of(EntityReference.of(owner)));
       this.entityData.set(DATA_BLEEDS, GibHelper.canBleed(owner));
       this.entityData.set(DATA_HEAD_ITEM, limb == Limb.HEAD ? owner.getItemBySlot(EquipmentSlot.HEAD).copy() : ItemStack.EMPTY);
       this.entityData.set(DATA_ARM_ITEM, limb.isArm() ? owner.getItemBySlot(GibHelper.armEquipmentSlot(owner, limb)).copy() : ItemStack.EMPTY);
       this.entityData.set(DATA_SOURCE_NAME_KEY, owner.getType().getDescriptionId());
       if (owner instanceof VillagerDataHolder holder) {
          VillagerData villagerData = holder.getVillagerData();
-         this.entityData.set(DATA_VILLAGER_TYPE, BuiltInRegistries.VILLAGER_TYPE.getId(villagerData.getType()));
-         this.entityData.set(DATA_VILLAGER_PROFESSION, BuiltInRegistries.VILLAGER_PROFESSION.getId(villagerData.getProfession()));
-         this.entityData.set(DATA_VILLAGER_LEVEL, villagerData.getLevel());
+         this.entityData.set(DATA_VILLAGER_TYPE, BuiltInRegistries.VILLAGER_TYPE.getId(villagerData.type().value()));
+         this.entityData.set(DATA_VILLAGER_PROFESSION, BuiltInRegistries.VILLAGER_PROFESSION.getId(villagerData.profession().value()));
+         this.entityData.set(DATA_VILLAGER_LEVEL, villagerData.level());
       } else {
          this.entityData.set(DATA_VILLAGER_TYPE, -1);
          this.entityData.set(DATA_VILLAGER_PROFESSION, -1);
@@ -179,49 +187,46 @@ public class GibEntity extends Entity {
       }
    }
 
-   protected void readAdditionalSaveData(CompoundTag tag) {
-      this.entityData.set(DATA_LIMB, tag.getInt("Limb"));
-      this.entityData.set(DATA_APPEARANCE, tag.getInt("Appearance"));
-      this.entityData.set(DATA_BLEEDS, tag.getBoolean("Bleeds"));
-      this.entityData.set(DATA_HEAD_ITEM, tag.contains("HeadItem") ? ItemStack.parseOptional(this.registryAccess(), tag.getCompound("HeadItem")) : ItemStack.EMPTY);
-      this.entityData.set(DATA_ARM_ITEM, tag.contains("ArmItem") ? ItemStack.parseOptional(this.registryAccess(), tag.getCompound("ArmItem")) : ItemStack.EMPTY);
-      this.entityData.set(DATA_SOURCE_NAME_KEY, tag.contains("SourceNameKey") ? tag.getString("SourceNameKey") : this.appearance().defaultEntityTranslationKey());
-      this.entityData.set(DATA_VILLAGER_TYPE, tag.contains("VillagerType") ? tag.getInt("VillagerType") : -1);
-      this.entityData.set(DATA_VILLAGER_PROFESSION, tag.contains("VillagerProfession") ? tag.getInt("VillagerProfession") : -1);
-      this.entityData.set(DATA_VILLAGER_LEVEL, tag.contains("VillagerLevel") ? tag.getInt("VillagerLevel") : 1);
-      if (tag.hasUUID("Owner")) {
-         this.entityData.set(DATA_OWNER, Optional.of(tag.getUUID("Owner")));
-      }
-
-      this.pitchSpin = tag.getFloat("PitchSpin");
-      this.yawSpin = tag.getFloat("YawSpin");
-      this.groundTime = tag.getInt("GroundTime");
+   protected void readAdditionalSaveData(ValueInput input) {
+      this.entityData.set(DATA_LIMB, input.getIntOr("Limb", Limb.HEAD.ordinal()));
+      this.entityData.set(DATA_APPEARANCE, input.getIntOr("Appearance", GibEntity.Appearance.ZOMBIE.ordinal()));
+      this.entityData.set(DATA_BLEEDS, input.getBooleanOr("Bleeds", false));
+      this.entityData.set(DATA_HEAD_ITEM, input.read("HeadItem", ItemStack.CODEC).orElse(ItemStack.EMPTY));
+      this.entityData.set(DATA_ARM_ITEM, input.read("ArmItem", ItemStack.CODEC).orElse(ItemStack.EMPTY));
+      this.entityData.set(DATA_SOURCE_NAME_KEY, input.getStringOr("SourceNameKey", this.appearance().defaultEntityTranslationKey()));
+      this.entityData.set(DATA_VILLAGER_TYPE, input.getIntOr("VillagerType", -1));
+      this.entityData.set(DATA_VILLAGER_PROFESSION, input.getIntOr("VillagerProfession", -1));
+      this.entityData.set(DATA_VILLAGER_LEVEL, input.getIntOr("VillagerLevel", 1));
+      input.read("Owner", UUIDUtil.CODEC).ifPresent((uuid) -> this.entityData.set(DATA_OWNER, Optional.of(EntityReference.of(uuid))));
+      this.pitchSpin = input.getFloatOr("PitchSpin", 0.0F);
+      this.yawSpin = input.getFloatOr("YawSpin", 0.0F);
+      this.groundTime = input.getIntOr("GroundTime", 0);
       this.refreshDimensions();
    }
 
-   protected void addAdditionalSaveData(CompoundTag tag) {
-      tag.putInt("Limb", (Integer)this.entityData.get(DATA_LIMB));
-      tag.putInt("Appearance", (Integer)this.entityData.get(DATA_APPEARANCE));
-      tag.putBoolean("Bleeds", (Boolean)this.entityData.get(DATA_BLEEDS));
+   protected void addAdditionalSaveData(ValueOutput output) {
+      output.putInt("Limb", (Integer)this.entityData.get(DATA_LIMB));
+      output.putInt("Appearance", (Integer)this.entityData.get(DATA_APPEARANCE));
+      output.putBoolean("Bleeds", (Boolean)this.entityData.get(DATA_BLEEDS));
       if (!this.headItem().isEmpty()) {
-         tag.put("HeadItem", this.headItem().save(this.registryAccess(), new CompoundTag()));
+         output.store("HeadItem", ItemStack.CODEC, this.headItem());
       }
 
       if (!this.armItem().isEmpty()) {
-         tag.put("ArmItem", this.armItem().save(this.registryAccess(), new CompoundTag()));
+         output.store("ArmItem", ItemStack.CODEC, this.armItem());
       }
 
-      tag.putString("SourceNameKey", this.sourceNameKey());
+      output.putString("SourceNameKey", this.sourceNameKey());
       if (this.villagerTypeId() >= 0) {
-         tag.putInt("VillagerType", this.villagerTypeId());
-         tag.putInt("VillagerProfession", this.villagerProfessionId());
-         tag.putInt("VillagerLevel", this.villagerLevel());
+         output.putInt("VillagerType", this.villagerTypeId());
+         output.putInt("VillagerProfession", this.villagerProfessionId());
+         output.putInt("VillagerLevel", this.villagerLevel());
       }
 
-      this.ownerUuid().ifPresent((uuid) -> tag.putUUID("Owner", uuid));
-      tag.putFloat("PitchSpin", this.pitchSpin);
-      tag.putFloat("YawSpin", this.yawSpin);
-      tag.putInt("GroundTime", this.groundTime);
+      this.ownerUuid().ifPresent((uuid) -> output.store("Owner", UUIDUtil.CODEC, uuid));
+      output.putFloat("PitchSpin", this.pitchSpin);
+      output.putFloat("YawSpin", this.yawSpin);
+      output.putInt("GroundTime", this.groundTime);
    }
 
    public Packet<ClientGamePacketListener> getAddEntityPacket(ServerEntity serverEntity) {
@@ -238,7 +243,7 @@ public class GibEntity extends Entity {
    }
 
    public Optional<UUID> ownerUuid() {
-      return (Optional)this.entityData.get(DATA_OWNER);
+      return ((Optional<EntityReference<LivingEntity>>)this.entityData.get(DATA_OWNER)).map(EntityReference::getUUID);
    }
 
    public boolean bleeds() {
@@ -286,7 +291,7 @@ public class GibEntity extends Entity {
    static {
       DATA_LIMB = SynchedEntityData.defineId(GibEntity.class, EntityDataSerializers.INT);
       DATA_APPEARANCE = SynchedEntityData.defineId(GibEntity.class, EntityDataSerializers.INT);
-      DATA_OWNER = SynchedEntityData.defineId(GibEntity.class, EntityDataSerializers.OPTIONAL_UUID);
+      DATA_OWNER = SynchedEntityData.defineId(GibEntity.class, EntityDataSerializers.OPTIONAL_LIVING_ENTITY_REFERENCE);
       DATA_BLEEDS = SynchedEntityData.defineId(GibEntity.class, EntityDataSerializers.BOOLEAN);
       DATA_HEAD_ITEM = SynchedEntityData.defineId(GibEntity.class, EntityDataSerializers.ITEM_STACK);
       DATA_ARM_ITEM = SynchedEntityData.defineId(GibEntity.class, EntityDataSerializers.ITEM_STACK);
