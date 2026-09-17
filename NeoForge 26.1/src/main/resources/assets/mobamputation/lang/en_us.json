@@ -1,0 +1,19 @@
+{
+  "mobamputation.config.title": "Mob Amputation (Reborn)",
+  "mobamputation.config.amputated_part_lifetime": "Amputated Part Lifetime",
+  "mobamputation.config.amputated_part_lifetime.tooltip": "Default: 5 seconds. Max: 300s (5 minutes)",
+  "mobamputation.config.amputated_part_lifetime.invalid": "Enter a value between 1 and 300 seconds.",
+  "mobamputation.config.infinite_blood": "Infinite Blood Particles",
+  "mobamputation.config.infinite_blood.tooltip": "Keeps blood particles spawning indefinitely. May reduce FPS.",
+  "mobamputation.config.enable_arm_amputation": "Enable Arm Amputation",
+  "mobamputation.config.enable_head_amputation": "Enable Head Amputation",
+  "mobamputation.config.enable_leg_amputation": "Enable Leg Amputation",
+  "mobamputation.config.enable_animal_decapitation": "Enable Animal Decapitation",
+  "mobamputation.config.delayed_death_after_decapitation": "Delayed Death After Decapitation",
+  "mobamputation.config.delayed_death_after_decapitation.tooltip": "Max: 30s. Animals use half of this value",
+  "mobamputation.config.reset_settings": "Reset Settings",
+  "mobamputation.limb.head": "Head",
+  "mobamputation.limb.arm": "Arm",
+  "mobamputation.limb.leg": "Leg",
+  "entity.mobamputation.gib.named": "%1$s %2$s"
+}

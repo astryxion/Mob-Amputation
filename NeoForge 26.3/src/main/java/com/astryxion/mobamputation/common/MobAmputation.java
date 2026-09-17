@@ -1,0 +1,26 @@
+package com.astryxion.mobamputation.common;
+
+import com.astryxion.mobamputation.client.core.ProxyClient;
+import com.astryxion.mobamputation.common.core.AmputationRuleConfig;
+import com.astryxion.mobamputation.common.core.Config;
+import com.astryxion.mobamputation.common.init.ModEntities;
+import com.astryxion.mobamputation.common.init.ModParticles;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.config.ModConfig;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+
+@Mod("mobamputation")
+public class MobAmputation {
+   public static final String MOD_ID = "mobamputation";
+
+   public MobAmputation(IEventBus modEventBus, ModContainer modContainer) {
+      ModEntities.ENTITY_TYPES.register(modEventBus);
+      ModParticles.PARTICLES.register(modEventBus);
+      modContainer.registerConfig(ModConfig.Type.COMMON, Config.COMMON_SPEC);
+      modContainer.registerConfig(ModConfig.Type.CLIENT, Config.CLIENT_SPEC);
+      AmputationRuleConfig.ensureLoaded();
+      modEventBus.addListener((FMLClientSetupEvent event) -> ProxyClient.init(modContainer));
+   }
+}

@@ -1,0 +1,35 @@
+package com.astryxion.mobamputation.common.network;
+
+import com.astryxion.mobamputation.common.packet.PacketDetachLimb;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
+
+public final class MobAmputationNetwork {
+   private static final String PROTOCOL_VERSION = "1";
+   public static final Identifier CHANNEL = PacketDetachLimb.ID;
+
+   private MobAmputationNetwork() {
+   }
+
+   public static void init() {
+      PayloadTypeRegistry.playS2C().register(PacketDetachLimb.TYPE, PacketDetachLimb.STREAM_CODEC);
+   }
+
+   public static void sendToPlayer(ServerPlayer player, PacketDetachLimb packet) {
+      ServerPlayNetworking.send(player, packet);
+   }
+
+   public static void sendToTrackingAndSelf(LivingEntity living, PacketDetachLimb packet) {
+      for (ServerPlayer player : PlayerLookup.tracking(living)) {
+         sendToPlayer(player, packet);
+      }
+
+      if (living instanceof ServerPlayer player) {
+         sendToPlayer(player, packet);
+      }
+   }
+}

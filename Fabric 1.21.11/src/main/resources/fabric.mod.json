@@ -1,0 +1,33 @@
+{
+	"schemaVersion": 1,
+	"id": "mobamputation",
+	"version": "${version}",
+	"name": "Mob Amputation (Reborn)",
+	"description": "Amputate mobs! Cut off limbs from living zombies and skeletons - they keep fighting with missing parts, and severed limbs drop as gibs.",
+	"authors": [
+		"Astryxion"
+	],
+	"contributors": [
+		"iChun"
+	],
+	"contact": {},
+	"license": "${license}",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"com.astryxion.mobamputation.common.MobAmputation"
+		],
+		"client": [
+			"com.astryxion.mobamputation.client.core.ProxyClient"
+		]
+	},
+	"mixins": [
+		"mobamputation.mixins.json"
+	],
+	"depends": {
+		"fabricloader": ">=0.18.1",
+		"minecraft": "${minecraft_version_range}",
+		"java": ">=21",
+		"fabric-api": "*"
+	}
+}
