@@ -29,9 +29,9 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
-import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
 import net.neoforged.neoforge.client.resources.VanillaClientListeners;
 import net.neoforged.neoforge.resource.NeoForgeReloadListeners;
+import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
 
 @EventBusSubscriber(
    modid = "mobamputation",
@@ -47,11 +47,6 @@ public final class ClientModEvents {
    private ClientModEvents() {
    }
 
-   /**
-    * ModelManager.reload reads AnimationLoader.STATE_KEY from shared reload state.
-    * NeoForge registers animations before entity renderers, but not before models;
-    * pin that order so the shared state key is always prepared in time.
-    */
    @SubscribeEvent(priority = EventPriority.LOWEST)
    public static void onAddClientReloadListeners(AddClientReloadListenersEvent event) {
       event.addDependency(NeoForgeReloadListeners.ENTITY_ANIMATIONS, VanillaClientListeners.MODELS);

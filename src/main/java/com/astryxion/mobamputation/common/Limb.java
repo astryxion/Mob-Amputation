@@ -38,9 +38,4 @@ public enum Limb {
    public static Limb fromIndex(int index) {
       return index >= 0 && index < values().length ? values()[index] : null;
    }
-
-   // $FF: synthetic method
-   private static Limb[] $values() {
-      return new Limb[]{HEAD, LEFT_ARM, RIGHT_ARM, LEFT_LEG, RIGHT_LEG};
-   }
 }

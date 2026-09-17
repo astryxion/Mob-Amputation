@@ -1,6 +1,7 @@
-{
+﻿{
   "pack": {
-    "description": "${mod_name} resources",
-    "pack_format": 15
+    "description": "Mob Amputation (Reborn) resources",
+    "min_format": 69,
+    "max_format": 2147483647
   }
 }
