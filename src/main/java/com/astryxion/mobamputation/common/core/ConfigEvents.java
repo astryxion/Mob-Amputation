@@ -33,7 +33,7 @@ public final class ConfigEvents {
             return;
          }
 
-         if (config.getType() == ModConfig.Type.COMMON) {
+         if (config.getType() == ModConfig.Type.LOCAL) {
             Config.bindCommonModConfig(config);
          }
 

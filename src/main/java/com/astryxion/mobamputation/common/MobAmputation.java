@@ -18,7 +18,7 @@ public class MobAmputation {
    public MobAmputation(IEventBus modEventBus, ModContainer modContainer) {
       ModEntities.ENTITY_TYPES.register(modEventBus);
       ModParticles.PARTICLES.register(modEventBus);
-      modContainer.registerConfig(ModConfig.Type.COMMON, Config.COMMON_SPEC);
+      modContainer.registerConfig(ModConfig.Type.LOCAL, Config.COMMON_SPEC);
       modContainer.registerConfig(ModConfig.Type.CLIENT, Config.CLIENT_SPEC);
       AmputationRuleConfig.ensureLoaded();
       modEventBus.addListener((FMLClientSetupEvent event) -> ProxyClient.init(modContainer));
