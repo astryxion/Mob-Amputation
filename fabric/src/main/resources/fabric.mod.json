@@ -1,0 +1,34 @@
+{
+	"schemaVersion": 1,
+	"id": "${mod_id}",
+	"version": "${version}",
+	"name": "${mod_name}",
+	"description": "${description}",
+	"authors": [
+		"${mod_author}"
+	],
+	"contributors": [
+		"${credits}"
+	],
+	"contact": {},
+	"license": "${license}",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"com.astryxion.mobamputation.common.FabricMobAmputation"
+		],
+		"client": [
+			"com.astryxion.mobamputation.client.core.ProxyClient"
+		]
+	},
+	"mixins": [
+		"mobamputation.mixins.json",
+		"mobamputation.fabric.mixins.json"
+	],
+	"depends": {
+		"fabricloader": ">=${fabric_loader_version}",
+		"minecraft": ">=26.4",
+		"java": ">=${java_version}",
+		"fabric-api": "*"
+	}
+}
